@@ -1,0 +1,44 @@
+import React, { useMemo, useState } from 'react';
+import { Image, Linking, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { EVENTS, VIDEOS } from '../data/mockData';
+
+const FILTERS = ['Todos', 'Reflorestamento', 'Descarte', 'Compostagem'];
+
+export function HomeScreen() {
+  const [search, setSearch] = useState('');
+  const [filter, setFilter] = useState('Todos');
+  const filteredEvents = useMemo(() => EVENTS.filter((event) => {
+    const matchesFilter = filter === 'Todos' || event.category === filter;
+    const matchesSearch = event.title.toLowerCase().includes(search.toLowerCase());
+    return matchesFilter && matchesSearch;
+  }), [filter, search]);
+
+  return (
+    <ScrollView style={styles.container} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+      <View style={styles.topRow}>
+        <View>
+          <Text style={styles.kicker}>BOM DIA</Text>
+          <Text style={styles.title}>Pequenas acoes,{"\n"}grandes mudancas.</Text>
+        </View>
+        <View style={styles.pointsBubble}><Text style={styles.pointsNumber}>0</Text><Text style={styles.pointsLabel}>pontos</Text></View>
+      </View>
+      <View style={styles.searchBox}><Text style={styles.searchIcon}>/</Text><TextInput placeholder="Buscar eventos, dicas..." placeholderTextColor="#8B9890" value={search} onChangeText={setSearch} style={styles.searchInput} /></View>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filters}>
+        {FILTERS.map((item) => <TouchableOpacity key={item} onPress={() => setFilter(item)} style={[styles.filter, filter === item && styles.filterActive]}><Text style={[styles.filterText, filter === item && styles.filterTextActive]}>{item}</Text></TouchableOpacity>)}
+      </ScrollView>
+      <View style={styles.sectionHeader}><Text style={styles.sectionTitle}>Perto de voce</Text><Text style={styles.seeAll}>{filteredEvents.length} eventos</Text></View>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.carousel}>
+        {filteredEvents.map((event) => <TouchableOpacity key={event.id} style={styles.eventCard} activeOpacity={0.9}>
+          <Image source={{ uri: event.image }} style={styles.eventImage} /><View style={styles.eventBody}><Text style={styles.category}>{event.category.toUpperCase()}</Text><Text style={styles.eventTitle}>{event.title}</Text><Text style={styles.eventMeta}>{event.date}  |  +{event.points} pts</Text><Text style={styles.eventLocation}>{event.location}</Text></View>
+        </TouchableOpacity>)}
+      </ScrollView>
+      <TouchableOpacity style={styles.quizCard}><View style={styles.quizMark}><Text style={styles.quizMarkText}>?</Text></View><View style={styles.quizCopy}><Text style={styles.quizEyebrow}>DESAFIO DA SEMANA</Text><Text style={styles.quizTitle}>Quiz da sustentabilidade</Text><Text style={styles.quizSub}>Teste seus conhecimentos e ganhe +10 pontos.</Text></View><Text style={styles.arrow}>›</Text></TouchableOpacity>
+      <View style={styles.sectionHeader}><Text style={styles.sectionTitle}>Aprenda fazendo</Text><Text style={styles.seeAll}>Ver tudo</Text></View>
+      {VIDEOS.map((video) => <TouchableOpacity key={video.id} style={styles.videoCard} onPress={() => Linking.openURL(video.youtubeUrl)}><View><Image source={{ uri: video.thumbnail }} style={styles.videoImage} /><View style={styles.duration}><Text style={styles.durationText}>{video.duration}</Text></View></View><View style={styles.videoCopy}><Text style={styles.videoEyebrow}>GUIA RAPIDO</Text><Text style={styles.videoTitle}>{video.title}</Text><Text style={styles.videoLink}>Assistir no YouTube  ›</Text></View></TouchableOpacity>)}
+    </ScrollView>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: { flex: 1, backgroundColor: '#F5F6F1' }, content: { padding: 22, paddingTop: 55, paddingBottom: 28 }, topRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' }, kicker: { color: '#6F7D72', fontSize: 11, fontWeight: '700', letterSpacing: 1.5 }, title: { color: '#173A2A', fontSize: 29, lineHeight: 33, fontWeight: '800', marginTop: 8 }, pointsBubble: { backgroundColor: '#DDEBDA', borderRadius: 30, width: 62, height: 62, alignItems: 'center', justifyContent: 'center' }, pointsNumber: { color: '#1B653E', fontWeight: '800', fontSize: 19 }, pointsLabel: { color: '#47735B', fontSize: 10 }, searchBox: { backgroundColor: '#FFF', borderRadius: 14, height: 52, marginTop: 26, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, borderWidth: 1, borderColor: '#E3E8E2' }, searchIcon: { color: '#1B653E', fontSize: 21, fontWeight: '800', transform: [{ rotate: '-20deg' }] }, searchInput: { flex: 1, marginLeft: 10, fontSize: 14, color: '#173A2A' }, filters: { gap: 8, paddingVertical: 18 }, filter: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 20, borderWidth: 1, borderColor: '#D8E0D7' }, filterActive: { backgroundColor: '#1B653E', borderColor: '#1B653E' }, filterText: { color: '#6F7D72', fontSize: 12, fontWeight: '600' }, filterTextActive: { color: '#FFF' }, sectionHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }, sectionTitle: { fontSize: 19, fontWeight: '800', color: '#173A2A' }, seeAll: { fontSize: 12, color: '#1B653E', fontWeight: '700' }, carousel: { gap: 14, paddingBottom: 22 }, eventCard: { width: 260, backgroundColor: '#FFF', borderRadius: 16, overflow: 'hidden', borderWidth: 1, borderColor: '#E6EAE4' }, eventImage: { width: '100%', height: 125 }, eventBody: { padding: 14 }, category: { color: '#C56A35', fontSize: 10, fontWeight: '800', letterSpacing: 1 }, eventTitle: { color: '#173A2A', fontSize: 17, fontWeight: '800', marginTop: 5 }, eventMeta: { color: '#617066', fontSize: 12, marginTop: 9 }, eventLocation: { color: '#8B9890', fontSize: 11, marginTop: 6 }, quizCard: { backgroundColor: '#E3EFE0', borderRadius: 16, padding: 17, flexDirection: 'row', alignItems: 'center', marginBottom: 28 }, quizMark: { backgroundColor: '#1B653E', width: 42, height: 42, borderRadius: 13, alignItems: 'center', justifyContent: 'center' }, quizMarkText: { color: '#FFF', fontSize: 25, fontWeight: '800' }, quizCopy: { flex: 1, marginLeft: 13 }, quizEyebrow: { color: '#63816C', fontSize: 9, fontWeight: '800', letterSpacing: 1 }, quizTitle: { color: '#173A2A', fontSize: 16, fontWeight: '800', marginTop: 3 }, quizSub: { color: '#617066', fontSize: 11, marginTop: 3 }, arrow: { color: '#1B653E', fontSize: 28 }, videoCard: { backgroundColor: '#FFF', borderRadius: 14, padding: 9, flexDirection: 'row', marginBottom: 12, borderWidth: 1, borderColor: '#E6EAE4' }, videoImage: { width: 112, height: 76, borderRadius: 9 }, duration: { position: 'absolute', bottom: 5, right: 5, backgroundColor: '#173A2A', paddingHorizontal: 5, paddingVertical: 2, borderRadius: 3 }, durationText: { color: '#FFF', fontSize: 9, fontWeight: '700' }, videoCopy: { flex: 1, marginLeft: 12, justifyContent: 'center' }, videoEyebrow: { color: '#C56A35', fontSize: 9, fontWeight: '800', letterSpacing: 1 }, videoTitle: { color: '#173A2A', fontSize: 14, fontWeight: '700', marginTop: 4 }, videoLink: { color: '#1B653E', fontSize: 11, fontWeight: '700', marginTop: 7 },
+});

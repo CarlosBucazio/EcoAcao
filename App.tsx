@@ -1,20 +1,38 @@
+import React, { useState } from 'react';
+import { NavigationContainer } from '@react-navigation/native';
+import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { StatusBar } from 'expo-status-bar';
-import { StyleSheet, Text, View } from 'react-native';
+import { View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { HomeScreen } from './src/screens/HomeScreen';
+import MapScreen from './src/screens/MapScreen';
+import { ProfileScreen } from './src/screens/ProfileScreen';
+import { AuthScreen } from './src/screens/AuthScreen';
+import { AuthenticatedUser } from './src/types/navigation';
+
+const Tab = createBottomTabNavigator();
 
 export default function App() {
-  return (
-    <View style={styles.container}>
-      <Text>Open up App.tsx to start working on your app!</Text>
-      <StatusBar style="auto" />
-    </View>
-  );
+  const [user, setUser] = useState<AuthenticatedUser | null>(null);
+
+  return <SafeAreaProvider><NavigationContainer>
+    <StatusBar style="dark" />
+    <AppTabs user={user} onAuthenticated={setUser} />
+  </NavigationContainer></SafeAreaProvider>;
 }
 
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#fff',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-});
+function AppTabs({ user, onAuthenticated }: { user: AuthenticatedUser | null; onAuthenticated: (user: AuthenticatedUser) => void }) {
+  const insets = useSafeAreaInsets();
+
+  return <Tab.Navigator screenOptions={{ headerShown: false, tabBarActiveTintColor: '#1B653E', tabBarInactiveTintColor: '#8B9890', tabBarLabelStyle: { fontSize: 10, fontWeight: '700', paddingBottom: 4 }, tabBarStyle: { position: 'absolute', left: 14, right: 14, bottom: insets.bottom + 10, height: 66, paddingTop: 8, paddingBottom: 5, borderTopWidth: 0, borderRadius: 22, backgroundColor: '#FFFFFF', shadowColor: '#173A2A', shadowOpacity: 0.14, shadowRadius: 12, shadowOffset: { width: 0, height: 5 }, elevation: 8 }, tabBarItemStyle: { borderRadius: 16, marginHorizontal: 3 }, tabBarHideOnKeyboard: true }}>
+      <Tab.Screen name="Inicio" component={HomeScreen} options={{ tabBarLabel: 'Inicio', tabBarIcon: ({ color, focused }) => <TabIcon color={color} name={focused ? 'home' : 'home-outline'} /> }} />
+      <Tab.Screen name="Mapa" component={MapScreen} options={{ tabBarLabel: 'Mapa', tabBarIcon: ({ color, focused }) => <TabIcon color={color} name={focused ? 'map' : 'map-outline'} /> }} />
+      <Tab.Screen name="Perfil" options={{ tabBarLabel: 'Perfil', tabBarIcon: ({ color, focused }) => <TabIcon color={color} name={focused ? 'person' : 'person-outline'} /> }}>{() => <ProfileScreen user={user} />}</Tab.Screen>
+      <Tab.Screen name="Conta" options={{ tabBarLabel: 'Conta', tabBarIcon: ({ color, focused }) => <TabIcon color={color} name={focused ? 'leaf' : 'leaf-outline'} /> }}>{() => <AuthScreen onAuthenticated={onAuthenticated} />}</Tab.Screen>
+    </Tab.Navigator>;
+}
+
+function TabIcon({ color, name }: { color: string; name: keyof typeof Ionicons.glyphMap }) {
+  return <View style={{ alignItems: 'center', justifyContent: 'center', height: 24 }}><Ionicons color={color} size={21} name={name} /></View>;
+}

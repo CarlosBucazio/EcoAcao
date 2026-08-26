@@ -1,0 +1,42 @@
+export type LocationType = 'event' | 'disposal' | 'seedling';
+
+export interface EventItem {
+  id: string;
+  title: string;
+  date: string;
+  points: number;
+  category: string;
+  image: string;
+  location: string;
+  hours?: number;
+}
+
+export interface VideoItem {
+  id: string;
+  title: string;
+  youtubeUrl: string;
+  thumbnail: string;
+  duration: string;
+}
+
+export interface MapPlace {
+  id: string;
+  title: string;
+  description: string;
+  latitude: number;
+  longitude: number;
+  type: LocationType;
+}
+
+export interface UserProfile {
+  name: string;
+  bio: string;
+  totalPoints: number;
+  completedEvents: EventItem[];
+}
+
+export interface AuthenticatedUser extends UserProfile {
+  birthDate: string;
+  cep: string;
+  email: string;
+}

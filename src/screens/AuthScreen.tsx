@@ -1,0 +1,50 @@
+import React, { useState } from 'react';
+import { Alert, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { AuthenticatedUser } from '../types/navigation';
+
+export function AuthScreen({ onAuthenticated }: { onAuthenticated: (user: AuthenticatedUser) => void }) {
+  const [isLogin, setIsLogin] = useState(false);
+  const [name, setName] = useState('');
+  const [birthDate, setBirthDate] = useState('');
+  const [cep, setCep] = useState('');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+
+  const submit = () => {
+    if (!email.trim() || !password.trim() || (!isLogin && (!name.trim() || !birthDate.trim() || !cep.trim()))) {
+      Alert.alert('Preencha seus dados', 'Confira os campos obrigatorios antes de continuar.');
+      return;
+    }
+    const authenticatedUser: AuthenticatedUser = {
+      name: isLogin ? email.split('@')[0] : name.trim(),
+      bio: '',
+      totalPoints: 0,
+      completedEvents: [],
+      birthDate: birthDate.trim(),
+      cep: cep.trim(),
+      email: email.trim(),
+    };
+    onAuthenticated(authenticatedUser);
+    Alert.alert(isLogin ? 'Login realizado' : 'Conta criada', isLogin ? 'Bem-vinda de volta ao EcoAcao.' : 'Sua jornada sustentavel comeca agora.');
+  };
+
+  return <KeyboardAvoidingView style={styles.container} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+    <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+      <View style={styles.header}><Text style={styles.kicker}>{isLogin ? 'BEM-VINDA DE VOLTA' : 'FAZER PARTE'}</Text><Text style={styles.title}>{isLogin ? 'Entrar na conta' : 'Comece sua jornada.'}</Text><Text style={styles.subtitle}>{isLogin ? 'Acompanhe seu impacto e suas horas complementares.' : 'Crie seu perfil e transforme boas intencoes em acoes.'}</Text></View>
+      <View style={styles.switcher}><TouchableOpacity style={[styles.switchItem, !isLogin && styles.switchActive]} onPress={() => setIsLogin(false)}><Text style={[styles.switchText, !isLogin && styles.switchTextActive]}>Criar conta</Text></TouchableOpacity><TouchableOpacity style={[styles.switchItem, isLogin && styles.switchActive]} onPress={() => setIsLogin(true)}><Text style={[styles.switchText, isLogin && styles.switchTextActive]}>Ja tenho conta</Text></TouchableOpacity></View>
+      {!isLogin && <><Field label="Nome completo" placeholder="Como podemos te chamar?" value={name} onChangeText={setName} autoCapitalize="words" /><View style={styles.row}><View style={styles.half}><Field label="Data de nascimento" placeholder="DD/MM/AAAA" value={birthDate} onChangeText={setBirthDate} keyboardType="numeric" /></View><View style={styles.half}><Field label="CEP" placeholder="00000-000" value={cep} onChangeText={setCep} keyboardType="numeric" /></View></View></>}
+      <Field label="E-mail" placeholder="voce@email.com" value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" />
+      <Field label="Senha" placeholder="Crie uma senha segura" value={password} onChangeText={setPassword} secureTextEntry />
+      <TouchableOpacity style={styles.submit} onPress={submit}><Text style={styles.submitText}>{isLogin ? 'Entrar no EcoAcao' : 'Criar minha conta'}</Text><Text style={styles.submitArrow}>›</Text></TouchableOpacity>
+      <Text style={styles.terms}>Ao continuar, voce concorda com nossos termos de uso e politica de privacidade.</Text>
+      <View style={styles.impact}><Text style={styles.impactNumber}>1.240</Text><Text style={styles.impactText}>pessoas ja estao fazendo a diferenca com o EcoAcao</Text></View>
+    </ScrollView>
+  </KeyboardAvoidingView>;
+}
+
+function Field({ label, ...props }: { label: string } & React.ComponentProps<typeof TextInput>) {
+  return <View style={styles.field}><Text style={styles.label}>{label}</Text><TextInput {...props} placeholderTextColor="#9AA69D" style={styles.input} /></View>;
+}
+
+const styles = StyleSheet.create({ container: { flex: 1, backgroundColor: '#F5F6F1' }, content: { padding: 22, paddingTop: 55, paddingBottom: 35 }, header: { marginBottom: 22 }, kicker: { color: '#6F7D72', fontSize: 11, fontWeight: '700', letterSpacing: 1.5 }, title: { color: '#173A2A', fontSize: 29, lineHeight: 34, fontWeight: '800', marginTop: 8 }, subtitle: { color: '#6F7D72', fontSize: 13, lineHeight: 19, marginTop: 7, maxWidth: 320 }, switcher: { flexDirection: 'row', backgroundColor: '#E7EDE5', borderRadius: 12, padding: 4, marginBottom: 23 }, switchItem: { flex: 1, alignItems: 'center', paddingVertical: 10, borderRadius: 9 }, switchActive: { backgroundColor: '#FFF', shadowColor: '#173A2A', shadowOpacity: 0.08, shadowRadius: 5, elevation: 2 }, switchText: { color: '#758279', fontSize: 12, fontWeight: '700' }, switchTextActive: { color: '#1B653E' }, field: { marginBottom: 15 }, row: { flexDirection: 'row', gap: 12 }, half: { flex: 1 }, label: { color: '#405047', fontSize: 11, fontWeight: '800', marginBottom: 7 }, input: { height: 49, borderWidth: 1, borderColor: '#DCE4DB', borderRadius: 11, backgroundColor: '#FFF', paddingHorizontal: 14, color: '#173A2A', fontSize: 13 }, submit: { backgroundColor: '#1B653E', minHeight: 54, borderRadius: 13, marginTop: 7, paddingHorizontal: 18, flexDirection: 'row', alignItems: 'center', justifyContent: 'center' }, submitText: { color: '#FFF', fontSize: 14, fontWeight: '800' }, submitArrow: { color: '#B7D7B7', fontSize: 25, marginLeft: 10, marginTop: -2 }, terms: { color: '#9AA69D', fontSize: 10, lineHeight: 15, textAlign: 'center', marginTop: 14, paddingHorizontal: 12 }, impact: { marginTop: 30, borderTopWidth: 1, borderTopColor: '#DCE4DB', paddingTop: 18, flexDirection: 'row', alignItems: 'center' }, impactNumber: { color: '#1B653E', fontSize: 23, fontWeight: '800', marginRight: 10 }, impactText: { flex: 1, color: '#6F7D72', fontSize: 11, lineHeight: 15 },
+});
