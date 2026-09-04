@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Alert, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { AuthenticatedUser } from '../types/navigation';
+import { supabase } from '../lib/supabase';
 
 export function AuthScreen({ onAuthenticated }: { onAuthenticated: (user: AuthenticatedUser) => void }) {
   const [isLogin, setIsLogin] = useState(false);
@@ -10,21 +11,48 @@ export function AuthScreen({ onAuthenticated }: { onAuthenticated: (user: Authen
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
 
-  const submit = () => {
+  const submit = async () => {
     if (!email.trim() || !password.trim() || (!isLogin && (!name.trim() || !birthDate.trim() || !cep.trim()))) {
       Alert.alert('Preencha seus dados', 'Confira os campos obrigatorios antes de continuar.');
       return;
     }
-    const authenticatedUser: AuthenticatedUser = {
-      name: isLogin ? email.split('@')[0] : name.trim(),
-      bio: '',
-      totalPoints: 0,
+
+    const result = isLogin
+      ? await supabase.auth.signInWithPassword({ email: email.trim(), password })
+      : await supabase.auth.signUp({
+        email: email.trim(),
+        password,
+        options: { data: { name: name.trim(), birth_date: toIsoDate(birthDate), cep: cep.trim() } },
+      });
+
+    if (result.error) {
+      Alert.alert('Nao foi possivel continuar', result.error.message);
+      return;
+    }
+    if (!result.data.session) {
+      Alert.alert('Confirme seu e-mail', 'Verifique sua caixa de entrada para ativar a conta.');
+      return;
+    }
+    if (!result.data.user) {
+      Alert.alert('Nao foi possivel continuar', 'O Supabase nao retornou os dados do usuario.');
+      return;
+    }
+
+    const { data: profile, error: profileError } = await supabase.from('profiles').select('*').eq('id', result.data.user.id).single();
+    if (profileError || !profile) {
+      Alert.alert('Conta criada', 'Seu acesso foi criado. O perfil ainda esta sendo preparado.');
+      return;
+    }
+    onAuthenticated({
+      id: result.data.user.id,
+      name: profile.name,
+      bio: profile.bio,
+      totalPoints: profile.total_points,
       completedEvents: [],
-      birthDate: birthDate.trim(),
-      cep: cep.trim(),
-      email: email.trim(),
-    };
-    onAuthenticated(authenticatedUser);
+      birthDate: profile.birth_date ?? '',
+      cep: profile.cep ?? '',
+      email: result.data.user.email ?? email.trim(),
+    });
     Alert.alert(isLogin ? 'Login realizado' : 'Conta criada', isLogin ? 'Bem-vinda de volta ao EcoAcao.' : 'Sua jornada sustentavel comeca agora.');
   };
 
@@ -40,6 +68,11 @@ export function AuthScreen({ onAuthenticated }: { onAuthenticated: (user: Authen
       <View style={styles.impact}><Text style={styles.impactNumber}>1.240</Text><Text style={styles.impactText}>pessoas ja estao fazendo a diferenca com o EcoAcao</Text></View>
     </ScrollView>
   </KeyboardAvoidingView>;
+}
+
+function toIsoDate(value: string) {
+  const parts = value.trim().split('/');
+  return parts.length === 3 ? `${parts[2]}-${parts[1].padStart(2, '0')}-${parts[0].padStart(2, '0')}` : value.trim();
 }
 
 function Field({ label, ...props }: { label: string } & React.ComponentProps<typeof TextInput>) {

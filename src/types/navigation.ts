@@ -36,6 +36,7 @@ export interface UserProfile {
 }
 
 export interface AuthenticatedUser extends UserProfile {
+  id: string;
   birthDate: string;
   cep: string;
   email: string;

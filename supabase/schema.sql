@@ -1,0 +1,84 @@
+-- Execute este arquivo no SQL Editor do projeto Supabase.
+create extension if not exists "pgcrypto";
+
+create table if not exists public.profiles (
+  id uuid primary key references auth.users(id) on delete cascade,
+  name text not null,
+  birth_date date,
+  cep text,
+  bio text not null default '',
+  avatar_url text,
+  total_points integer not null default 0 check (total_points >= 0),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create table if not exists public.events (
+  id uuid primary key default gen_random_uuid(),
+  created_by uuid not null references public.profiles(id) on delete cascade,
+  title text not null,
+  description text not null default '',
+  date date not null,
+  category text not null,
+  image_url text,
+  location text not null,
+  latitude double precision not null,
+  longitude double precision not null,
+  points integer not null default 0 check (points >= 0),
+  hours numeric(5,2) not null default 0 check (hours >= 0),
+  created_at timestamptz not null default now()
+);
+
+create table if not exists public.participations (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references public.profiles(id) on delete cascade,
+  event_id uuid not null references public.events(id) on delete cascade,
+  status text not null default 'pending' check (status in ('pending', 'approved', 'rejected')),
+  proof_url text,
+  completed_at timestamptz,
+  created_at timestamptz not null default now(),
+  unique (user_id, event_id)
+);
+
+create or replace function public.handle_new_user()
+returns trigger
+language plpgsql
+security definer set search_path = public
+as $$
+begin
+  insert into public.profiles (id, name, birth_date, cep)
+  values (
+    new.id,
+    coalesce(new.raw_user_meta_data ->> 'name', split_part(new.email, '@', 1)),
+    nullif(new.raw_user_meta_data ->> 'birth_date', '')::date,
+    nullif(new.raw_user_meta_data ->> 'cep', '')
+  );
+  return new;
+end;
+$$;
+
+drop trigger if exists on_auth_user_created on auth.users;
+create trigger on_auth_user_created
+after insert on auth.users
+for each row execute procedure public.handle_new_user();
+
+alter table public.profiles enable row level security;
+alter table public.events enable row level security;
+alter table public.participations enable row level security;
+
+drop policy if exists "profiles_select_own" on public.profiles;
+create policy "profiles_select_own" on public.profiles for select using (auth.uid() = id);
+drop policy if exists "profiles_update_own" on public.profiles;
+create policy "profiles_update_own" on public.profiles for update using (auth.uid() = id) with check (auth.uid() = id);
+
+drop policy if exists "events_read_authenticated" on public.events;
+create policy "events_read_authenticated" on public.events for select to authenticated using (true);
+drop policy if exists "events_create_own" on public.events;
+create policy "events_create_own" on public.events for insert to authenticated with check (auth.uid() = created_by);
+
+drop policy if exists "participations_read_own" on public.participations;
+create policy "participations_read_own" on public.participations for select using (auth.uid() = user_id);
+drop policy if exists "participations_create_own" on public.participations;
+create policy "participations_create_own" on public.participations for insert with check (auth.uid() = user_id);
+drop policy if exists "participations_update_own" on public.participations;
+create policy "participations_update_own" on public.participations for update using (auth.uid() = user_id) with check (auth.uid() = user_id);

@@ -11,6 +11,15 @@ npx expo start --lan
 
 Escaneie o QR Code exibido pelo Expo CLI com o Expo Go. O celular e o computador precisam estar na mesma rede Wi-Fi. Para testar no navegador, use `npm run web`.
 
+## Configurar o Supabase
+
+1. Crie um projeto em [supabase.com](https://supabase.com).
+2. No SQL Editor, execute o arquivo `supabase/schema.sql`.
+3. Copie `.env.example` para `.env.local` e preencha `EXPO_PUBLIC_SUPABASE_URL` e `EXPO_PUBLIC_SUPABASE_ANON_KEY` com os valores de Project URL e anon key em Project Settings > API.
+4. Reinicie o Expo depois de alterar as variaveis: `npx expo start -c`.
+
+O app usa o Supabase Auth para contas e sessoes persistentes. Perfis, eventos, participacoes, horas e comprovantes possuem tabelas separadas e politicas RLS. Nunca use a `service_role` key no aplicativo.
+
 ## Fluxos do prototipo
 
 - **Inicio:** pesquisa, filtros por categoria, eventos, quiz e videos recomendados.

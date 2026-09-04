@@ -4,20 +4,36 @@ import MapView, { Marker, Region } from 'react-native-maps';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { PLACES } from '../data/mockData';
 import { LocationType, MapPlace } from '../types/navigation';
+import { AuthenticatedUser } from '../types/navigation';
+import { supabase } from '../lib/supabase';
 
 const initialRegion: Region = { latitude: -23.5617, longitude: -46.6562, latitudeDelta: 0.08, longitudeDelta: 0.08 };
 const markerColors: Record<LocationType, string> = { event: '#D56D38', disposal: '#3974A5', seedling: '#1B653E' };
 
-export default function MapScreen() {
+export default function MapScreen({ user }: { user: AuthenticatedUser | null }) {
   const insets = useSafeAreaInsets();
   const [places, setPlaces] = useState(PLACES);
   const [selected, setSelected] = useState<MapPlace | null>(null);
   const [modalVisible, setModalVisible] = useState(false);
   const [newTitle, setNewTitle] = useState('');
 
-  const addEvent = () => {
+  const addEvent = async () => {
     if (!newTitle.trim()) return;
-    setPlaces((current) => [...current, { id: `new-${Date.now()}`, title: newTitle, description: 'Novo evento cadastrado', latitude: initialRegion.latitude, longitude: initialRegion.longitude, type: 'event' }]);
+    if (!user) { Alert.alert('Entre na sua conta', 'Faca login para cadastrar um evento.'); return; }
+    const { data, error } = await supabase.from('events').insert({
+      created_by: user.id,
+      title: newTitle.trim(),
+      description: 'Novo evento cadastrado',
+      date: new Date().toISOString().slice(0, 10),
+      category: 'Reflorestamento',
+      location: 'Local a confirmar',
+      latitude: initialRegion.latitude,
+      longitude: initialRegion.longitude,
+      points: 0,
+      hours: 0,
+    }).select('id, title, description, latitude, longitude').single();
+    if (error || !data) { Alert.alert('Nao foi possivel criar', error?.message ?? 'Tente novamente.'); return; }
+    setPlaces((current) => [...current, { ...data, type: 'event' }]);
     setNewTitle(''); setModalVisible(false); Alert.alert('Evento criado', 'Seu evento ja aparece no mapa.');
   };
 
