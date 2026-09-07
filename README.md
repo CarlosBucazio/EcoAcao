@@ -18,7 +18,7 @@ Escaneie o QR Code exibido pelo Expo CLI com o Expo Go. O celular e o computador
 3. Copie `.env.example` para `.env.local` e preencha `EXPO_PUBLIC_SUPABASE_URL` e `EXPO_PUBLIC_SUPABASE_ANON_KEY` com os valores de Project URL e anon key em Project Settings > API.
 4. Reinicie o Expo depois de alterar as variaveis: `npx expo start -c`.
 
-O app usa o Supabase Auth para contas e sessoes persistentes. Perfis, eventos, participacoes, horas e comprovantes possuem tabelas separadas e politicas RLS. Nunca use a `service_role` key no aplicativo.
+O app usa o Supabase Auth para contas e sessoes persistentes. Perfis, eventos e participacoes possuem tabelas e politicas RLS. O check-in e salvo em `participations` e removido automaticamente a cada 15 minutos depois de `event_end_at`. Se o schema ja havia sido executado antes dessa funcionalidade, execute `supabase/schema.sql` novamente no SQL Editor para aplicar a coluna, a funcao e o agendamento. Nunca use a `service_role` key no aplicativo.
 
 ## Fluxos do prototipo
 

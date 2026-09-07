@@ -1,8 +1,8 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Alert, Image, Linking, Modal, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { EVENTS, VIDEOS } from '../data/mockData';
 import { AuthenticatedUser, EventItem } from '../types/navigation';
+import { supabase } from '../lib/supabase';
 
 const FILTERS = ['Todos', 'Reflorestamento', 'Descarte', 'Compostagem'];
 
@@ -11,21 +11,35 @@ export function HomeScreen({ user }: { user: AuthenticatedUser | null }) {
   const [filter, setFilter] = useState('Todos');
   const [selectedEvent, setSelectedEvent] = useState<EventItem | null>(null);
   const [registeredEventIds, setRegisteredEventIds] = useState<string[]>([]);
-  const filteredEvents = useMemo(() => EVENTS.filter((event) => {
+  const [events, setEvents] = useState<EventItem[]>(EVENTS);
+  const filteredEvents = useMemo(() => events.filter((event) => {
     const matchesFilter = filter === 'Todos' || event.category === filter;
     const matchesSearch = event.title.toLowerCase().includes(search.toLowerCase());
     return matchesFilter && matchesSearch;
-  }), [filter, search]);
+  }), [events, filter, search]);
 
   useEffect(() => {
     let active = true;
     const loadRegistrations = async () => {
-      if (!user) {
-        setRegisteredEventIds([]);
-        return;
-      }
-      const stored = await AsyncStorage.getItem(`ecoacao:registrations:${user.id}`);
-      if (active) setRegisteredEventIds(stored ? JSON.parse(stored) : []);
+      if (!user) { setRegisteredEventIds([]); setEvents(EVENTS); return; }
+      await supabase.rpc('cleanup_expired_participations');
+      const [{ data: remoteEvents }, { data: participations }] = await Promise.all([
+        supabase.from('events').select('id, title, date, points, category, image_url, location, hours, event_end_at').gt('event_end_at', new Date().toISOString()).order('date'),
+        supabase.from('participations').select('event_id').eq('user_id', user.id),
+      ]);
+      if (!active) return;
+      if (remoteEvents?.length) setEvents(remoteEvents.map((event) => ({
+        id: event.id,
+        title: event.title,
+        date: formatDate(event.date),
+        points: event.points,
+        category: event.category,
+        image: event.image_url ?? EVENTS[0].image,
+        location: event.location,
+        hours: event.hours,
+        isRemote: true,
+      })));
+      setRegisteredEventIds((participations ?? []).map((participation) => participation.event_id));
     };
     loadRegistrations();
     return () => { active = false; };
@@ -37,10 +51,17 @@ export function HomeScreen({ user }: { user: AuthenticatedUser | null }) {
       Alert.alert('Entre na sua conta', 'Faça login para se cadastrar neste evento.');
       return;
     }
+    if (!selectedEvent.isRemote) {
+      Alert.alert('Evento indisponível', 'Este evento demonstrativo ainda não foi cadastrado no banco de dados.');
+      return;
+    }
     if (registeredEventIds.includes(selectedEvent.id)) return;
-    const nextIds = [...registeredEventIds, selectedEvent.id];
-    await AsyncStorage.setItem(`ecoacao:registrations:${user.id}`, JSON.stringify(nextIds));
-    setRegisteredEventIds(nextIds);
+    const { error } = await supabase.from('participations').insert({ user_id: user.id, event_id: selectedEvent.id });
+    if (error) {
+      Alert.alert('Não foi possível fazer o check-in', error.message);
+      return;
+    }
+    setRegisteredEventIds((current) => [...current, selectedEvent.id]);
     Alert.alert('Cadastro confirmado', 'Seu check-in foi registrado. Mostre esta tela quando chegar ao evento.');
   };
 
@@ -82,6 +103,11 @@ export function HomeScreen({ user }: { user: AuthenticatedUser | null }) {
       {VIDEOS.map((video) => <TouchableOpacity key={video.id} style={styles.videoCard} onPress={() => Linking.openURL(video.youtubeUrl)}><View><Image source={{ uri: video.thumbnail }} style={styles.videoImage} /><View style={styles.duration}><Text style={styles.durationText}>{video.duration}</Text></View></View><View style={styles.videoCopy}><Text style={styles.videoEyebrow}>GUIA RAPIDO</Text><Text style={styles.videoTitle}>{video.title}</Text><Text style={styles.videoLink}>Assistir no YouTube  ›</Text></View></TouchableOpacity>)}
     </ScrollView>
   );
+}
+
+function formatDate(value: string) {
+  const [year, month, day] = value.split('-');
+  return year && month && day ? `${day}/${month}/${year}` : value;
 }
 
 const styles = StyleSheet.create({

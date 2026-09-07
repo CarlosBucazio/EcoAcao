@@ -9,6 +9,7 @@ export interface EventItem {
   image: string;
   location: string;
   hours?: number;
+  isRemote?: boolean;
 }
 
 export interface VideoItem {

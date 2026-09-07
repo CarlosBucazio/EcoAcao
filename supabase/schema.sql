@@ -19,6 +19,7 @@ create table if not exists public.events (
   title text not null,
   description text not null default '',
   date date not null,
+  event_end_at timestamptz not null default (now() + interval '1 day'),
   category text not null,
   image_url text,
   location text not null,
@@ -39,6 +40,17 @@ create table if not exists public.participations (
   created_at timestamptz not null default now(),
   unique (user_id, event_id)
 );
+
+alter table public.events add column if not exists event_end_at timestamptz not null default (now() + interval '1 day');
+
+create or replace function public.cleanup_expired_participations()
+returns void
+language sql
+security definer set search_path = public
+as $$
+  delete from public.participations
+  where event_id in (select id from public.events where event_end_at <= now());
+$$;
 
 create or replace function public.handle_new_user()
 returns trigger
@@ -82,3 +94,19 @@ drop policy if exists "participations_create_own" on public.participations;
 create policy "participations_create_own" on public.participations for insert with check (auth.uid() = user_id);
 drop policy if exists "participations_update_own" on public.participations;
 create policy "participations_update_own" on public.participations for update using (auth.uid() = user_id) with check (auth.uid() = user_id);
+
+grant execute on function public.cleanup_expired_participations() to authenticated;
+
+-- Limpa os check-ins expirados mesmo quando nenhum usuário abre o aplicativo.
+create extension if not exists pg_cron with schema extensions;
+do $$
+begin
+  if not exists (select 1 from cron.job where jobname = 'cleanup-expired-participations') then
+    perform cron.schedule(
+      'cleanup-expired-participations',
+      '*/15 * * * *',
+      'select public.cleanup_expired_participations()'
+    );
+  end if;
+end
+$$;
