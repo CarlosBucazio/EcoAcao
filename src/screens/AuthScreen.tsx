@@ -21,7 +21,7 @@ export function AuthScreen({ onAuthenticated }: { onAuthenticated: (user: Authen
       return;
     }
 
-    const result = isLogin
+    let result = isLogin
       ? await supabase.auth.signInWithPassword({ email: email.trim(), password })
       : await supabase.auth.signUp({
         email: email.trim(),
@@ -33,11 +33,14 @@ export function AuthScreen({ onAuthenticated }: { onAuthenticated: (user: Authen
       Alert.alert('Nao foi possivel continuar', result.error.message);
       return;
     }
-    if (!result.data.session) {
-      Alert.alert('Confirme seu e-mail', 'Verifique sua caixa de entrada para ativar a conta.');
+    if (!isLogin && !result.data.session) {
+      result = await supabase.auth.signInWithPassword({ email: email.trim(), password });
+    }
+    if (result.error) {
+      Alert.alert('Nao foi possivel entrar', 'A conta foi criada, mas o acesso automatico foi bloqueado pelo Supabase. Desative a confirmacao de e-mail nas configuracoes de Auth.');
       return;
     }
-    if (!result.data.user) {
+    if (!result.data.session || !result.data.user) {
       Alert.alert('Nao foi possivel continuar', 'O Supabase nao retornou os dados do usuario.');
       return;
     }

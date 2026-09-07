@@ -18,6 +18,8 @@ Escaneie o QR Code exibido pelo Expo CLI com o Expo Go. O celular e o computador
 3. Copie `.env.example` para `.env.local` e preencha `EXPO_PUBLIC_SUPABASE_URL` e `EXPO_PUBLIC_SUPABASE_ANON_KEY` com os valores de Project URL e anon key em Project Settings > API.
 4. Reinicie o Expo depois de alterar as variaveis: `npx expo start -c`.
 
+Para liberar o acesso imediatamente depois do cadastro, abra Authentication > Providers > Email no Supabase e desative **Confirm email**. Essa opcao e obrigatoria: o aplicativo nao consegue liberar uma conta que o servidor ainda exige confirmar.
+
 O app usa o Supabase Auth para contas e sessoes persistentes. Perfis, eventos e participacoes possuem tabelas e politicas RLS. O cadastro busca rua, bairro e cidade pelo CEP usando o ViaCEP e envia esses dados para o perfil. O check-in e salvo em `participations` e removido automaticamente a cada 15 minutos depois de `event_end_at`. Execute `supabase/schema.sql` novamente no SQL Editor depois de qualquer alteracao de schema. Nunca use a `service_role` key no aplicativo.
 
 ## Fluxos do prototipo
