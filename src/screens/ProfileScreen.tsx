@@ -4,10 +4,12 @@ import * as ImagePicker from 'expo-image-picker';
 import { AuthenticatedUser } from '../types/navigation';
 import { supabase } from '../lib/supabase';
 
-export function ProfileScreen({ user }: { user: AuthenticatedUser | null }) {
+export function ProfileScreen({ user, onSignOut }: { user: AuthenticatedUser | null; onSignOut: () => void }) {
   const [bio, setBio] = useState(user?.bio ?? '');
   const [avatar, setAvatar] = useState<string | null>(null);
   const [proof, setProof] = useState<string | null>(null);
+  const [menuVisible, setMenuVisible] = useState(false);
+  const [editing, setEditing] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
 
   const refresh = async () => {
@@ -29,16 +31,25 @@ export function ProfileScreen({ user }: { user: AuthenticatedUser | null }) {
   const saveProfile = async () => {
     if (!user) return;
     const { error } = await supabase.from('profiles').update({ bio, updated_at: new Date().toISOString() }).eq('id', user.id);
+    if (!error) setEditing(false);
     Alert.alert(error ? 'Nao foi possivel salvar' : 'Perfil salvo', error?.message ?? 'Suas informacoes foram atualizadas.');
+  };
+
+  const signOut = async () => {
+    const { error } = await supabase.auth.signOut();
+    if (error) { Alert.alert('Nao foi possivel sair', error.message); return; }
+    setMenuVisible(false);
+    onSignOut();
   };
 
   if (!user) return <View style={styles.container}><View style={styles.emptyState}><View style={styles.emptyIcon}><Text style={styles.emptyIconText}>o</Text></View><Text style={styles.kicker}>SUA JORNADA</Text><Text style={styles.emptyTitle}>Seu perfil ainda está vazio</Text><Text style={styles.emptyText}>Crie uma conta para guardar sua bio, acompanhar seus pontos e registrar suas horas complementares.</Text><Text style={styles.emptyHint}>Acesse a aba Conta para começar.</Text></View></View>;
 
   return <ScrollView style={styles.container} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} colors={['#1B653E']} />}>
-    <View style={styles.headerRow}><View><Text style={styles.kicker}>MINHA JORNADA</Text><Text style={styles.title}>Meu perfil</Text></View><TouchableOpacity onPress={saveProfile}><Text style={styles.save}>Salvar</Text></TouchableOpacity></View>
+    <View style={styles.headerRow}><View><Text style={styles.kicker}>MINHA JORNADA</Text><Text style={styles.title}>Meu perfil</Text></View><TouchableOpacity style={{ width: 42, height: 42, borderRadius: 12, backgroundColor: '#E3EFE0', alignItems: 'center', justifyContent: 'center' }} accessibilityLabel="Abrir menu do perfil" onPress={() => setMenuVisible((current) => !current)}><Text style={{ color: '#1B653E', fontSize: 22 }}>☰</Text></TouchableOpacity></View>
+    {menuVisible && <View style={{ position: 'absolute', right: 22, top: 105, zIndex: 5, backgroundColor: '#FFF', borderRadius: 12, paddingVertical: 5, width: 170, shadowColor: '#173A2A', shadowOpacity: 0.15, shadowRadius: 8, elevation: 5 }}><TouchableOpacity style={{ paddingHorizontal: 16, paddingVertical: 13 }} onPress={() => { setEditing(true); setMenuVisible(false); }}><Text style={{ color: '#173A2A', fontSize: 13, fontWeight: '700' }}>Editar perfil</Text></TouchableOpacity><TouchableOpacity style={{ paddingHorizontal: 16, paddingVertical: 13 }} onPress={signOut}><Text style={{ color: '#B33A32', fontSize: 13, fontWeight: '700' }}>Sair da conta</Text></TouchableOpacity></View>}
     <View style={styles.profileHero}>{avatar ? <Image source={{ uri: avatar }} style={styles.avatar} /> : <View style={styles.avatarPlaceholder}><Text style={styles.avatarPlaceholderText}>{user.name.charAt(0).toUpperCase()}</Text></View>}<TouchableOpacity style={styles.avatarButton} onPress={async () => { const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.8 }); if (!result.canceled) setAvatar(result.assets[0].uri); }}><Text style={styles.avatarButtonText}>Editar foto</Text></TouchableOpacity><Text style={styles.name}>{user.name}</Text><Text style={styles.member}>{user.email}</Text></View>
     <View style={styles.stats}><View><Text style={styles.statNumber}>{user.totalPoints}</Text><Text style={styles.statLabel}>PONTOS</Text></View><View style={styles.statLine} /><View><Text style={styles.statNumber}>{user.completedEvents.length}</Text><Text style={styles.statLabel}>ACOES</Text></View><View style={styles.statLine} /><View><Text style={styles.statNumber}>0h</Text><Text style={styles.statLabel}>HORAS</Text></View></View>
-    <Text style={styles.sectionTitle}>Sobre mim</Text><TextInput style={styles.bioInput} multiline value={bio} onChangeText={setBio} />
+    <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}><Text style={styles.sectionTitle}>Sobre mim</Text>{editing && <TouchableOpacity onPress={saveProfile}><Text style={styles.save}>Salvar</Text></TouchableOpacity>}</View><TextInput style={[styles.bioInput, !editing && { backgroundColor: '#EEF1ED' }]} multiline value={bio} onChangeText={setBio} editable={editing} />
     <View style={styles.sectionHeader}><Text style={styles.sectionTitle}>Minhas participacoes</Text><Text style={styles.seeAll}>Ver historico</Text></View>
     {user.completedEvents.map((event) => <View key={event.id} style={styles.historyCard}><View style={styles.historyIcon}><Text style={styles.historyIconText}>{event.category === 'Descarte' ? 'D' : 'R'}</Text></View><View style={styles.historyCopy}><Text style={styles.historyTitle}>{event.title}</Text><Text style={styles.historyDate}>{event.date}  |  {event.hours}h complementares</Text></View><Text style={styles.historyPoints}>+{event.points}</Text></View>)}
     <View style={styles.proofHeader}><View><Text style={styles.sectionTitle}>Comprovar participacao</Text><Text style={styles.proofSub}>Envie uma foto do evento para validar suas horas.</Text></View><Text style={styles.proofStatus}>{proof ? 'ENVIADA' : 'PENDENTE'}</Text></View><TouchableOpacity style={styles.proofButton} onPress={chooseProof}><Text style={styles.proofPlus}>+</Text><Text style={styles.proofButtonText}>{proof ? 'Trocar foto do comprovante' : 'Adicionar foto do evento'}</Text></TouchableOpacity>{proof && <Image source={{ uri: proof }} style={styles.proofImage} />}
