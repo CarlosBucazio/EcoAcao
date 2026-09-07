@@ -100,6 +100,8 @@ drop policy if exists "events_read_authenticated" on public.events;
 create policy "events_read_authenticated" on public.events for select to authenticated using (true);
 drop policy if exists "events_create_own" on public.events;
 create policy "events_create_own" on public.events for insert to authenticated with check (auth.uid() = created_by);
+drop policy if exists "events_delete_own" on public.events;
+create policy "events_delete_own" on public.events for delete to authenticated using (auth.uid() = created_by);
 
 drop policy if exists "participations_read_own" on public.participations;
 create policy "participations_read_own" on public.participations for select using (auth.uid() = user_id);
@@ -123,3 +125,16 @@ begin
   end if;
 end
 $$;
+
+insert into storage.buckets (id, name, public)
+values ('event-images', 'event-images', true)
+on conflict (id) do update set public = true;
+
+drop policy if exists "event_images_read" on storage.objects;
+create policy "event_images_read" on storage.objects for select using (bucket_id = 'event-images');
+drop policy if exists "event_images_insert_own" on storage.objects;
+create policy "event_images_insert_own" on storage.objects for insert to authenticated
+with check (bucket_id = 'event-images' and (storage.foldername(name))[1] = auth.uid()::text);
+
+-- Limpeza inicial solicitada para testar o novo cadastro de eventos.
+delete from public.events;

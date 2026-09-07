@@ -27,6 +27,9 @@ export interface MapPlace {
   latitude: number;
   longitude: number;
   type: LocationType;
+  createdBy?: string;
+  imageUrl?: string;
+  isRemote?: boolean;
 }
 
 export interface UserProfile {
