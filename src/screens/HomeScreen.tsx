@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Alert, Image, Linking, Modal, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { useIsFocused } from '@react-navigation/native';
 import { EVENTS, VIDEOS } from '../data/mockData';
 import { AuthenticatedUser, EventItem } from '../types/navigation';
 import { supabase } from '../lib/supabase';
@@ -12,6 +13,8 @@ export function HomeScreen({ user }: { user: AuthenticatedUser | null }) {
   const [selectedEvent, setSelectedEvent] = useState<EventItem | null>(null);
   const [registeredEventIds, setRegisteredEventIds] = useState<string[]>([]);
   const [events, setEvents] = useState<EventItem[]>(EVENTS);
+  const [showAllVideos, setShowAllVideos] = useState(false);
+  const isFocused = useIsFocused();
   const filteredEvents = useMemo(() => events.filter((event) => {
     const matchesFilter = filter === 'Todos' || event.category === filter;
     const matchesSearch = event.title.toLowerCase().includes(search.toLowerCase());
@@ -43,7 +46,7 @@ export function HomeScreen({ user }: { user: AuthenticatedUser | null }) {
     };
     loadRegistrations();
     return () => { active = false; };
-  }, [user]);
+  }, [user, isFocused]);
 
   const registerForEvent = async () => {
     if (!selectedEvent) return;
@@ -99,8 +102,8 @@ export function HomeScreen({ user }: { user: AuthenticatedUser | null }) {
         </View>
       </Modal>
       <TouchableOpacity style={styles.quizCard}><View style={styles.quizMark}><Text style={styles.quizMarkText}>?</Text></View><View style={styles.quizCopy}><Text style={styles.quizEyebrow}>DESAFIO DA SEMANA</Text><Text style={styles.quizTitle}>Quiz da sustentabilidade</Text><Text style={styles.quizSub}>Teste seus conhecimentos e ganhe +10 pontos.</Text></View><Text style={styles.arrow}>›</Text></TouchableOpacity>
-      <View style={styles.sectionHeader}><Text style={styles.sectionTitle}>Aprenda fazendo</Text><Text style={styles.seeAll}>Ver tudo</Text></View>
-      {VIDEOS.map((video) => <TouchableOpacity key={video.id} style={styles.videoCard} onPress={() => Linking.openURL(video.youtubeUrl)}><View><Image source={{ uri: video.thumbnail }} style={styles.videoImage} /><View style={styles.duration}><Text style={styles.durationText}>{video.duration}</Text></View></View><View style={styles.videoCopy}><Text style={styles.videoEyebrow}>GUIA RAPIDO</Text><Text style={styles.videoTitle}>{video.title}</Text><Text style={styles.videoLink}>Assistir no YouTube  ›</Text></View></TouchableOpacity>)}
+      <View style={styles.sectionHeader}><Text style={styles.sectionTitle}>Aprenda fazendo</Text><TouchableOpacity onPress={() => setShowAllVideos((current) => !current)}><Text style={styles.seeAll}>{showAllVideos ? 'Mostrar menos' : 'Ver tudo'}</Text></TouchableOpacity></View>
+      {(showAllVideos ? VIDEOS : VIDEOS.slice(0, 1)).map((video) => <TouchableOpacity key={video.id} style={styles.videoCard} onPress={() => Linking.openURL(video.youtubeUrl)}><View><Image source={{ uri: video.thumbnail }} style={styles.videoImage} /><View style={styles.duration}><Text style={styles.durationText}>{video.duration}</Text></View></View><View style={styles.videoCopy}><Text style={styles.videoEyebrow}>GUIA RAPIDO</Text><Text style={styles.videoTitle}>{video.title}</Text><Text style={styles.videoLink}>Assistir no YouTube  ›</Text></View></TouchableOpacity>)}
     </ScrollView>
   );
 }
