@@ -5,7 +5,7 @@ import { PLACES } from '../data/mockData';
 import { LocationType, MapPlace, AuthenticatedUser } from '../types/navigation';
 import { supabase } from '../lib/supabase';
 
-const markerColors: Record<LocationType, string> = { event: '#D56D38', disposal: '#3974A5', seedling: '#1B653E' };
+const markerColors: Record<LocationType, string> = { event: '#D56D38', disposal: '#3974A5', seedling: '#1B653E', plantSale: '#8A5A2B' };
 
 export default function MapScreen({ user }: { user: AuthenticatedUser | null }) {
   const [places, setPlaces] = useState<MapPlace[]>(PLACES);

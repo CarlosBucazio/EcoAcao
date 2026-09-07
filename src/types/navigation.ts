@@ -1,4 +1,4 @@
-export type LocationType = 'event' | 'disposal' | 'seedling';
+export type LocationType = 'event' | 'disposal' | 'seedling' | 'plantSale';
 
 export interface EventItem {
   id: string;
@@ -31,6 +31,7 @@ export interface MapPlace {
   createdBy?: string;
   imageUrl?: string;
   isRemote?: boolean;
+  source?: 'supabase' | 'google' | 'openstreetmap' | 'mock';
 }
 
 export interface UserProfile {
