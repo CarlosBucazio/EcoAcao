@@ -48,7 +48,7 @@ function AppTabs({ user, onAuthenticated }: { user: AuthenticatedUser | null; on
       <Tab.Screen name="Inicio" options={{ tabBarLabel: 'Inicio', tabBarIcon: ({ color, focused }) => <TabIcon color={color} name={focused ? 'home' : 'home-outline'} /> }}>{() => <HomeScreen user={user} />}</Tab.Screen>
       <Tab.Screen name="Mapa" options={{ tabBarLabel: 'Mapa', tabBarIcon: ({ color, focused }) => <TabIcon color={color} name={focused ? 'map' : 'map-outline'} /> }}>{() => <MapScreen user={user} />}</Tab.Screen>
       <Tab.Screen name="Perfil" options={{ tabBarLabel: 'Perfil', tabBarIcon: ({ color, focused }) => <TabIcon color={color} name={focused ? 'person' : 'person-outline'} /> }}>{() => <ProfileScreen user={user} />}</Tab.Screen>
-      <Tab.Screen name="Conta" options={{ tabBarLabel: 'Conta', tabBarIcon: ({ color, focused }) => <TabIcon color={color} name={focused ? 'leaf' : 'leaf-outline'} /> }}>{() => <AuthScreen onAuthenticated={onAuthenticated} />}</Tab.Screen>
+      {!user && <Tab.Screen name="Conta" options={{ tabBarLabel: 'Conta', tabBarIcon: ({ color, focused }) => <TabIcon color={color} name={focused ? 'leaf' : 'leaf-outline'} /> }}>{() => <AuthScreen onAuthenticated={onAuthenticated} />}</Tab.Screen>}
     </Tab.Navigator>;
 }
 

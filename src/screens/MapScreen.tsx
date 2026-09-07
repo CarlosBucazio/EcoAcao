@@ -1,6 +1,6 @@
 import * as ImagePicker from 'expo-image-picker';
 import React, { useEffect, useState } from 'react';
-import { Alert, Image, Modal, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { Alert, Image, Modal, RefreshControl, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import MapView, { Marker, Region } from 'react-native-maps';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { PLACES } from '../data/mockData';
@@ -25,6 +25,7 @@ export default function MapScreen({ user }: { user: AuthenticatedUser | null }) 
   const [hours, setHours] = useState('');
   const [image, setImage] = useState<ImagePicker.ImagePickerAsset | null>(null);
   const [saving, setSaving] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
 
   useEffect(() => { if (user) loadEvents(); else setPlaces(PLACES); }, [user]);
 
@@ -32,6 +33,12 @@ export default function MapScreen({ user }: { user: AuthenticatedUser | null }) 
     const { data } = await supabase.from('events').select('id, title, description, latitude, longitude, image_url, created_by').gt('event_end_at', new Date().toISOString());
     const remotePlaces: MapPlace[] = (data ?? []).map((event) => ({ id: event.id, title: event.title, description: event.description, latitude: event.latitude, longitude: event.longitude, type: 'event', createdBy: event.created_by, imageUrl: event.image_url ?? undefined, isRemote: true }));
     setPlaces([...PLACES, ...remotePlaces]);
+  };
+
+  const refresh = async () => {
+    setRefreshing(true);
+    if (user) await loadEvents();
+    setRefreshing(false);
   };
 
   const lookupCep = async () => {
@@ -94,14 +101,14 @@ export default function MapScreen({ user }: { user: AuthenticatedUser | null }) 
 
   const closeModal = () => { setModalVisible(false); setTitle(''); setDescription(''); setCep(''); setLocation(''); setLatitude(null); setLongitude(null); setHours(''); setImage(null); };
 
-  return <View style={styles.container}>
+  return <ScrollView style={styles.container} contentContainerStyle={{ flexGrow: 1, paddingBottom: 88 }} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} colors={['#1B653E']} />}>
     <View style={styles.header}><Text style={styles.kicker}>EXPLORAR</Text><Text style={styles.title}>Mapa de impacto</Text><Text style={styles.subtitle}>Encontre ações e eventos perto de você.</Text></View>
-    <MapView style={styles.map} initialRegion={initialRegion} showsUserLocation>{places.map((place) => <Marker key={place.id} coordinate={{ latitude: place.latitude, longitude: place.longitude }} pinColor={markerColors[place.type]} title={place.title} description={place.description} onPress={() => setSelected(place)} />)}</MapView>
+    <MapView style={{ height: 420 }} initialRegion={initialRegion} showsUserLocation>{places.map((place) => <Marker key={place.id} coordinate={{ latitude: place.latitude, longitude: place.longitude }} pinColor={markerColors[place.type]} title={place.title} description={place.description} onPress={() => setSelected(place)} />)}</MapView>
     <View style={styles.legend}>{(['event', 'disposal', 'seedling'] as LocationType[]).map((type) => <View key={type} style={styles.legendItem}><View style={[styles.dot, { backgroundColor: markerColors[type] }]} /><Text style={styles.legendText}>{type === 'event' ? 'Eventos' : type === 'disposal' ? 'Descarte' : 'Mudas'}</Text></View>)}</View>
     <View style={[styles.bottomPanel, { marginBottom: insets.bottom + 88 }]}><View><Text style={styles.panelTitle}>{places.length} pontos mapeados</Text><Text style={styles.panelSub}>Atualizado agora</Text></View><TouchableOpacity style={styles.addButton} onPress={() => setModalVisible(true)}><Text style={styles.addButtonText}>+ Cadastrar evento</Text></TouchableOpacity></View>
     {selected && <View style={[styles.selectedCard, { bottom: insets.bottom + 100 }]}>{selected.imageUrl && <Image source={{ uri: selected.imageUrl }} style={styles.selectedImage} />}<View style={styles.selectedCopy}><Text style={styles.selectedType}>EVENTO</Text><Text style={styles.selectedTitle}>{selected.title}</Text><Text style={styles.selectedDescription}>{selected.description}</Text>{selected.createdBy === user?.id && <TouchableOpacity onPress={deleteEvent}><Text style={styles.deleteText}>Excluir meu evento</Text></TouchableOpacity>}</View><TouchableOpacity onPress={() => setSelected(null)}><Text style={styles.close}>x</Text></TouchableOpacity></View>}
     <Modal visible={modalVisible} transparent animationType="slide" onRequestClose={closeModal}><View style={styles.modalBackdrop}><View style={styles.modal}><Text style={styles.modalTitle}>Cadastrar novo evento</Text><TextInput value={title} onChangeText={setTitle} placeholder="Nome do evento" placeholderTextColor="#8B9890" style={styles.modalInput} /><TextInput value={description} onChangeText={setDescription} placeholder="Descrição do evento" placeholderTextColor="#8B9890" multiline style={[styles.modalInput, styles.textArea]} /><TextInput value={cep} onChangeText={setCep} onBlur={lookupCep} placeholder="CEP do local" placeholderTextColor="#8B9890" keyboardType="numeric" style={styles.modalInput} /><TextInput value={location} onChangeText={setLocation} placeholder="Local preenchido pelo CEP" placeholderTextColor="#8B9890" style={styles.modalInput} /><TextInput value={hours} onChangeText={setHours} placeholder="Duração em horas" placeholderTextColor="#8B9890" keyboardType="decimal-pad" style={styles.modalInput} /><TouchableOpacity style={styles.photoButton} onPress={chooseImage}><Text style={styles.photoText}>{image ? 'Foto selecionada' : 'Selecionar foto do evento'}</Text></TouchableOpacity>{image && <Image source={{ uri: image.uri }} style={styles.preview} />}<TouchableOpacity style={styles.confirm} onPress={addEvent} disabled={saving}><Text style={styles.confirmText}>{saving ? 'Salvando...' : 'Salvar evento'}</Text></TouchableOpacity><TouchableOpacity onPress={closeModal}><Text style={styles.cancel}>Cancelar</Text></TouchableOpacity></View></View></Modal>
-  </View>;
+  </ScrollView>;
 }
 
 const styles = StyleSheet.create({ container: { flex: 1, backgroundColor: '#F5F6F1' }, header: { paddingHorizontal: 22, paddingTop: 55, paddingBottom: 18 }, kicker: { color: '#6F7D72', fontSize: 11, fontWeight: '700', letterSpacing: 1.5 }, title: { color: '#173A2A', fontSize: 29, fontWeight: '800', marginTop: 7 }, subtitle: { color: '#6F7D72', fontSize: 13, marginTop: 5 }, map: { flex: 1 }, legend: { position: 'absolute', top: 185, left: 18, backgroundColor: '#FFF', borderRadius: 12, padding: 10, gap: 8, shadowColor: '#173A2A', shadowOpacity: 0.12, shadowRadius: 8, elevation: 3 }, legendItem: { flexDirection: 'row', alignItems: 'center' }, dot: { width: 9, height: 9, borderRadius: 5, marginRight: 7 }, legendText: { color: '#405047', fontSize: 11, fontWeight: '600' }, bottomPanel: { backgroundColor: '#FFF', padding: 18, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }, panelTitle: { color: '#173A2A', fontWeight: '800', fontSize: 15 }, panelSub: { color: '#8B9890', fontSize: 11, marginTop: 3 }, addButton: { backgroundColor: '#1B653E', borderRadius: 10, paddingHorizontal: 13, paddingVertical: 11 }, addButtonText: { color: '#FFF', fontSize: 12, fontWeight: '800' }, selectedCard: { position: 'absolute', left: 18, right: 18, backgroundColor: '#FFF', borderRadius: 14, flexDirection: 'row', padding: 14, shadowColor: '#173A2A', shadowOpacity: 0.18, shadowRadius: 10, elevation: 5 }, selectedImage: { width: 60, height: 60, borderRadius: 10, marginRight: 12 }, selectedCopy: { flex: 1 }, selectedType: { color: '#6F7D72', fontSize: 9, fontWeight: '800', letterSpacing: 1 }, selectedTitle: { color: '#173A2A', fontWeight: '800', fontSize: 15, marginTop: 4 }, selectedDescription: { color: '#6F7D72', fontSize: 11, marginTop: 3 }, deleteText: { color: '#B33A32', fontSize: 11, fontWeight: '800', marginTop: 9 }, close: { color: '#8B9890', fontSize: 18 }, modalBackdrop: { flex: 1, backgroundColor: 'rgba(16, 42, 29, 0.45)', justifyContent: 'flex-end' }, modal: { backgroundColor: '#FFF', maxHeight: '92%', padding: 22, borderTopLeftRadius: 22, borderTopRightRadius: 22 }, modalTitle: { color: '#173A2A', fontSize: 21, fontWeight: '800', marginBottom: 14 }, modalInput: { borderWidth: 1, borderColor: '#D8E0D7', borderRadius: 10, padding: 12, marginBottom: 10, color: '#173A2A' }, textArea: { minHeight: 70, textAlignVertical: 'top' }, photoButton: { borderWidth: 1, borderStyle: 'dashed', borderColor: '#1B653E', borderRadius: 10, padding: 13, alignItems: 'center', marginBottom: 10 }, photoText: { color: '#1B653E', fontWeight: '800', fontSize: 12 }, preview: { height: 90, borderRadius: 10, marginBottom: 10 }, confirm: { backgroundColor: '#1B653E', alignItems: 'center', borderRadius: 10, padding: 14 }, confirmText: { color: '#FFF', fontWeight: '800' }, cancel: { color: '#6F7D72', textAlign: 'center', marginTop: 14, fontWeight: '700' },

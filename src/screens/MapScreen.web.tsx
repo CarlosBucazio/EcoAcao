@@ -1,6 +1,6 @@
 import * as ImagePicker from 'expo-image-picker';
 import React, { useEffect, useState } from 'react';
-import { Alert, Image, Modal, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { Alert, Image, Modal, RefreshControl, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { PLACES } from '../data/mockData';
 import { LocationType, MapPlace, AuthenticatedUser } from '../types/navigation';
 import { supabase } from '../lib/supabase';
@@ -20,12 +20,14 @@ export default function MapScreen({ user }: { user: AuthenticatedUser | null }) 
   const [hours, setHours] = useState('');
   const [image, setImage] = useState<ImagePicker.ImagePickerAsset | null>(null);
   const [saving, setSaving] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
 
   useEffect(() => { if (user) loadEvents(); else setPlaces(PLACES); }, [user]);
   const loadEvents = async () => {
     const { data } = await supabase.from('events').select('id, title, description, latitude, longitude, image_url, created_by').gt('event_end_at', new Date().toISOString());
     setPlaces([...PLACES, ...(data ?? []).map((event) => ({ id: event.id, title: event.title, description: event.description, latitude: event.latitude, longitude: event.longitude, type: 'event' as const, createdBy: event.created_by, imageUrl: event.image_url ?? undefined, isRemote: true }))]);
   };
+  const refresh = async () => { setRefreshing(true); if (user) await loadEvents(); setRefreshing(false); };
   const lookupCep = async () => {
     const cleanCep = cep.replace(/\D/g, ''); if (cleanCep.length !== 8) return;
     try { const response = await fetch(`https://viacep.com.br/ws/${cleanCep}/json/`); const address = await response.json(); if (address.erro) throw new Error('CEP não encontrado.'); const text = [address.logradouro, address.bairro, address.localidade, address.uf].filter(Boolean).join(', '); setLocation(text); const geocode = await fetch(`https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&q=${encodeURIComponent(text)}`); const results = await geocode.json(); if (!results[0]) throw new Error('Local não encontrado no mapa.'); setLatitude(Number(results[0].lat)); setLongitude(Number(results[0].lon)); } catch (error) { Alert.alert('Local não encontrado', error instanceof Error ? error.message : 'Confira o CEP.'); setLatitude(null); setLongitude(null); }

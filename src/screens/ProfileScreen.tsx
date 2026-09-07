@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Alert, Image, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { Alert, Image, RefreshControl, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { AuthenticatedUser } from '../types/navigation';
 import { supabase } from '../lib/supabase';
@@ -8,6 +8,16 @@ export function ProfileScreen({ user }: { user: AuthenticatedUser | null }) {
   const [bio, setBio] = useState(user?.bio ?? '');
   const [avatar, setAvatar] = useState<string | null>(null);
   const [proof, setProof] = useState<string | null>(null);
+  const [refreshing, setRefreshing] = useState(false);
+
+  const refresh = async () => {
+    setRefreshing(true);
+    if (user) {
+      const { data } = await supabase.from('profiles').select('bio, total_points').eq('id', user.id).single();
+      if (data) setBio(data.bio ?? '');
+    }
+    setRefreshing(false);
+  };
 
   const chooseProof = async () => {
     const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
@@ -24,7 +34,7 @@ export function ProfileScreen({ user }: { user: AuthenticatedUser | null }) {
 
   if (!user) return <View style={styles.container}><View style={styles.emptyState}><View style={styles.emptyIcon}><Text style={styles.emptyIconText}>o</Text></View><Text style={styles.kicker}>SUA JORNADA</Text><Text style={styles.emptyTitle}>Seu perfil ainda está vazio</Text><Text style={styles.emptyText}>Crie uma conta para guardar sua bio, acompanhar seus pontos e registrar suas horas complementares.</Text><Text style={styles.emptyHint}>Acesse a aba Conta para começar.</Text></View></View>;
 
-  return <ScrollView style={styles.container} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+  return <ScrollView style={styles.container} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} colors={['#1B653E']} />}>
     <View style={styles.headerRow}><View><Text style={styles.kicker}>MINHA JORNADA</Text><Text style={styles.title}>Meu perfil</Text></View><TouchableOpacity onPress={saveProfile}><Text style={styles.save}>Salvar</Text></TouchableOpacity></View>
     <View style={styles.profileHero}>{avatar ? <Image source={{ uri: avatar }} style={styles.avatar} /> : <View style={styles.avatarPlaceholder}><Text style={styles.avatarPlaceholderText}>{user.name.charAt(0).toUpperCase()}</Text></View>}<TouchableOpacity style={styles.avatarButton} onPress={async () => { const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.8 }); if (!result.canceled) setAvatar(result.assets[0].uri); }}><Text style={styles.avatarButtonText}>Editar foto</Text></TouchableOpacity><Text style={styles.name}>{user.name}</Text><Text style={styles.member}>{user.email}</Text></View>
     <View style={styles.stats}><View><Text style={styles.statNumber}>{user.totalPoints}</Text><Text style={styles.statLabel}>PONTOS</Text></View><View style={styles.statLine} /><View><Text style={styles.statNumber}>{user.completedEvents.length}</Text><Text style={styles.statLabel}>ACOES</Text></View><View style={styles.statLine} /><View><Text style={styles.statNumber}>0h</Text><Text style={styles.statLabel}>HORAS</Text></View></View>

@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Alert, Image, Linking, Modal, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { Alert, Image, Linking, Modal, RefreshControl, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { useIsFocused } from '@react-navigation/native';
 import { EVENTS, VIDEOS } from '../data/mockData';
 import { AuthenticatedUser, EventItem } from '../types/navigation';
@@ -14,6 +14,7 @@ export function HomeScreen({ user }: { user: AuthenticatedUser | null }) {
   const [registeredEventIds, setRegisteredEventIds] = useState<string[]>([]);
   const [events, setEvents] = useState<EventItem[]>(EVENTS);
   const [showAllVideos, setShowAllVideos] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
   const isFocused = useIsFocused();
   const filteredEvents = useMemo(() => events.filter((event) => {
     const matchesFilter = filter === 'Todos' || event.category === filter;
@@ -48,6 +49,13 @@ export function HomeScreen({ user }: { user: AuthenticatedUser | null }) {
     return () => { active = false; };
   }, [user, isFocused]);
 
+  const refresh = async () => {
+    setRefreshing(true);
+    const { data: remoteEvents } = user ? await supabase.from('events').select('id, title, date, points, category, image_url, location, hours, event_end_at').gt('event_end_at', new Date().toISOString()).order('date') : { data: null };
+    if (remoteEvents) setEvents(remoteEvents.map((event) => ({ id: event.id, title: event.title, date: formatDate(event.date), points: event.points, category: event.category, image: event.image_url ?? EVENTS[0].image, location: event.location, hours: event.hours, isRemote: true })));
+    setRefreshing(false);
+  };
+
   const registerForEvent = async () => {
     if (!selectedEvent) return;
     if (!user) {
@@ -69,7 +77,7 @@ export function HomeScreen({ user }: { user: AuthenticatedUser | null }) {
   };
 
   return (
-    <ScrollView style={styles.container} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+    <ScrollView style={styles.container} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} colors={['#1B653E']} />}>
       <View style={styles.topRow}>
         <View>
           <Text style={styles.kicker}>BOM DIA</Text>
