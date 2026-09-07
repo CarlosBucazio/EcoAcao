@@ -22,6 +22,8 @@ Para liberar o acesso imediatamente depois do cadastro, abra Authentication > Pr
 
 O app usa o Supabase Auth para contas e sessoes persistentes. Perfis, eventos e participacoes possuem tabelas e politicas RLS. O cadastro busca rua, bairro e cidade pelo CEP usando o ViaCEP e envia esses dados para o perfil. O check-in e salvo em `participations` e removido automaticamente a cada 15 minutos depois de `event_end_at`. Eventos exigem foto, descricao, CEP, local e duracao; a imagem fica no bucket `event-images` e o criador pode excluir o proprio evento. Execute `supabase/schema.sql` no SQL Editor para aplicar o schema e use `supabase/reset-events.sql` uma vez para limpar eventos antigos durante os testes. Nunca use a `service_role` key no aplicativo.
 
+O sistema social usa `follows` e `notifications`: a aba Alertas mostra novos seguidores e eventos publicados. Execute novamente `supabase/schema.sql` para criar essas tabelas, politicas e triggers.
+
 ## Fluxos do prototipo
 
 - **Inicio:** pesquisa, filtros por categoria, eventos, quiz e videos recomendados.

@@ -44,6 +44,24 @@ create table if not exists public.participations (
   unique (user_id, event_id)
 );
 
+create table if not exists public.follows (
+  follower_id uuid not null references public.profiles(id) on delete cascade,
+  following_id uuid not null references public.profiles(id) on delete cascade,
+  created_at timestamptz not null default now(),
+  primary key (follower_id, following_id),
+  check (follower_id <> following_id)
+);
+
+create table if not exists public.notifications (
+  id uuid primary key default gen_random_uuid(),
+  recipient_id uuid not null references public.profiles(id) on delete cascade,
+  actor_id uuid references public.profiles(id) on delete set null,
+  type text not null check (type in ('new_event', 'new_follower')),
+  event_id uuid references public.events(id) on delete cascade,
+  read_at timestamptz,
+  created_at timestamptz not null default now()
+);
+
 alter table public.events add column if not exists event_end_at timestamptz not null default (now() + interval '1 day');
 alter table public.profiles add column if not exists street text not null default '';
 alter table public.profiles add column if not exists neighborhood text not null default '';
@@ -90,6 +108,8 @@ for each row execute procedure public.handle_new_user();
 alter table public.profiles enable row level security;
 alter table public.events enable row level security;
 alter table public.participations enable row level security;
+alter table public.follows enable row level security;
+alter table public.notifications enable row level security;
 
 drop policy if exists "profiles_select_own" on public.profiles;
 create policy "profiles_select_own" on public.profiles for select using (auth.uid() = id);
@@ -109,6 +129,44 @@ drop policy if exists "participations_create_own" on public.participations;
 create policy "participations_create_own" on public.participations for insert with check (auth.uid() = user_id);
 drop policy if exists "participations_update_own" on public.participations;
 create policy "participations_update_own" on public.participations for update using (auth.uid() = user_id) with check (auth.uid() = user_id);
+
+drop policy if exists "follows_read_related" on public.follows;
+create policy "follows_read_related" on public.follows for select using (auth.uid() = follower_id or auth.uid() = following_id);
+drop policy if exists "follows_create_own" on public.follows;
+create policy "follows_create_own" on public.follows for insert with check (auth.uid() = follower_id and follower_id <> following_id);
+drop policy if exists "follows_delete_own" on public.follows;
+create policy "follows_delete_own" on public.follows for delete using (auth.uid() = follower_id);
+
+drop policy if exists "notifications_read_own" on public.notifications;
+create policy "notifications_read_own" on public.notifications for select using (auth.uid() = recipient_id);
+drop policy if exists "notifications_update_own" on public.notifications;
+create policy "notifications_update_own" on public.notifications for update using (auth.uid() = recipient_id) with check (auth.uid() = recipient_id);
+
+create or replace function public.notify_new_event()
+returns trigger language plpgsql security definer set search_path = public
+as $$
+begin
+  insert into public.notifications (recipient_id, actor_id, type, event_id)
+  select id, new.created_by, 'new_event', new.id from public.profiles where id <> new.created_by;
+  return new;
+end;
+$$;
+
+drop trigger if exists on_event_created_notify on public.events;
+create trigger on_event_created_notify after insert on public.events for each row execute procedure public.notify_new_event();
+
+create or replace function public.notify_new_follower()
+returns trigger language plpgsql security definer set search_path = public
+as $$
+begin
+  insert into public.notifications (recipient_id, actor_id, type)
+  values (new.following_id, new.follower_id, 'new_follower');
+  return new;
+end;
+$$;
+
+drop trigger if exists on_follow_created_notify on public.follows;
+create trigger on_follow_created_notify after insert on public.follows for each row execute procedure public.notify_new_follower();
 
 grant execute on function public.cleanup_expired_participations() to authenticated;
 
