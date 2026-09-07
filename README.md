@@ -1,4 +1,4 @@
-# EcoAcao
+# EcoAção
 
 Aplicativo Expo para conectar pessoas a eventos de descarte, reflorestamento e educacao ambiental.
 
