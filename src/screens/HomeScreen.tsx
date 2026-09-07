@@ -18,7 +18,9 @@ export function HomeScreen({ user }: { user: AuthenticatedUser | null }) {
   const isFocused = useIsFocused();
   const filteredEvents = useMemo(() => events.filter((event) => {
     const matchesFilter = filter === 'Todos' || event.category === filter;
-    const matchesSearch = event.title.toLowerCase().includes(search.toLowerCase());
+    const normalizedSearch = search.trim().toLocaleLowerCase();
+    const searchableText = [event.title, event.category, event.location, event.description ?? ''].join(' ').toLocaleLowerCase();
+    const matchesSearch = !normalizedSearch || searchableText.includes(normalizedSearch);
     return matchesFilter && matchesSearch;
   }), [events, filter, search]);
 
@@ -28,21 +30,11 @@ export function HomeScreen({ user }: { user: AuthenticatedUser | null }) {
       if (!user) { setRegisteredEventIds([]); setEvents(EVENTS); return; }
       await supabase.rpc('cleanup_expired_participations');
       const [{ data: remoteEvents }, { data: participations }] = await Promise.all([
-        supabase.from('events').select('id, title, date, points, category, image_url, location, hours, event_end_at').gt('event_end_at', new Date().toISOString()).order('date'),
+        supabase.from('events').select('id, title, description, date, points, category, image_url, location, hours, event_end_at').gt('event_end_at', new Date().toISOString()).order('date'),
         supabase.from('participations').select('event_id').eq('user_id', user.id),
       ]);
       if (!active) return;
-      if (remoteEvents?.length) setEvents(remoteEvents.map((event) => ({
-        id: event.id,
-        title: event.title,
-        date: formatDate(event.date),
-        points: event.points,
-        category: event.category,
-        image: event.image_url ?? EVENTS[0].image,
-        location: event.location,
-        hours: event.hours,
-        isRemote: true,
-      })));
+      setEvents(mergeEvents(remoteEvents ?? []));
       setRegisteredEventIds((participations ?? []).map((participation) => participation.event_id));
     };
     loadRegistrations();
@@ -51,8 +43,8 @@ export function HomeScreen({ user }: { user: AuthenticatedUser | null }) {
 
   const refresh = async () => {
     setRefreshing(true);
-    const { data: remoteEvents } = user ? await supabase.from('events').select('id, title, date, points, category, image_url, location, hours, event_end_at').gt('event_end_at', new Date().toISOString()).order('date') : { data: null };
-    if (remoteEvents) setEvents(remoteEvents.map((event) => ({ id: event.id, title: event.title, date: formatDate(event.date), points: event.points, category: event.category, image: event.image_url ?? EVENTS[0].image, location: event.location, hours: event.hours, isRemote: true })));
+    const { data: remoteEvents } = user ? await supabase.from('events').select('id, title, description, date, points, category, image_url, location, hours, event_end_at').gt('event_end_at', new Date().toISOString()).order('date') : { data: null };
+    if (remoteEvents) setEvents(mergeEvents(remoteEvents));
     setRefreshing(false);
   };
 
@@ -119,6 +111,22 @@ export function HomeScreen({ user }: { user: AuthenticatedUser | null }) {
 function formatDate(value: string) {
   const [year, month, day] = value.split('-');
   return year && month && day ? `${day}/${month}/${year}` : value;
+}
+
+function mergeEvents(remoteEvents: Array<{ id: string; title: string; description?: string; date: string; points: number; category: string; image_url: string | null; location: string; hours: number }>) {
+  const remote = remoteEvents.map((event) => ({
+    id: event.id,
+    title: event.title,
+    date: formatDate(event.date),
+    points: event.points,
+    category: event.category,
+    description: event.description,
+    image: event.image_url ?? EVENTS[0].image,
+    location: event.location,
+    hours: event.hours,
+    isRemote: true,
+  }));
+  return [...remote, ...EVENTS.filter((mock) => !remote.some((event) => event.title.toLocaleLowerCase() === mock.title.toLocaleLowerCase()))];
 }
 
 const styles = StyleSheet.create({

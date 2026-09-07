@@ -6,6 +6,7 @@ export interface EventItem {
   date: string;
   points: number;
   category: string;
+  description?: string;
   image: string;
   location: string;
   hours?: number;
