@@ -25,7 +25,7 @@ export default function App() {
       const { data } = await supabase.auth.getSession();
       if (data.session) {
         const { data: profile } = await supabase.from('profiles').select('*').eq('id', data.session.user.id).single();
-        if (mounted && profile) setUser({ id: data.session.user.id, name: profile.name, bio: profile.bio, totalPoints: profile.total_points, completedEvents: [], birthDate: profile.birth_date ?? '', cep: profile.cep ?? '', email: data.session.user.email ?? '' });
+        if (mounted && profile) setUser({ id: data.session.user.id, name: profile.name, bio: profile.bio, totalPoints: profile.total_points, completedEvents: [], birthDate: profile.birth_date ?? '', cep: profile.cep ?? '', email: data.session.user.email ?? '', avatarUrl: profile.avatar_url ?? undefined });
       }
       if (mounted) setSessionReady(true);
     };

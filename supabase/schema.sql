@@ -188,11 +188,17 @@ insert into storage.buckets (id, name, public)
 values ('event-images', 'event-images', true)
 on conflict (id) do update set public = true;
 
+insert into storage.buckets (id, name, public)
+values ('profile-images', 'profile-images', true)
+on conflict (id) do update set public = true;
+
 drop policy if exists "event_images_read" on storage.objects;
 create policy "event_images_read" on storage.objects for select using (bucket_id = 'event-images');
 drop policy if exists "event_images_insert_own" on storage.objects;
 create policy "event_images_insert_own" on storage.objects for insert to authenticated
 with check (bucket_id = 'event-images' and (storage.foldername(name))[1] = auth.uid()::text);
-
--- Limpeza inicial solicitada para testar o novo cadastro de eventos.
-delete from public.events;
+drop policy if exists "profile_images_read" on storage.objects;
+create policy "profile_images_read" on storage.objects for select using (bucket_id = 'profile-images');
+drop policy if exists "profile_images_insert_own" on storage.objects;
+create policy "profile_images_insert_own" on storage.objects for insert to authenticated
+with check (bucket_id = 'profile-images' and (storage.foldername(name))[1] = auth.uid()::text);

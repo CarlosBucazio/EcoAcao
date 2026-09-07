@@ -6,7 +6,7 @@ import { supabase } from '../lib/supabase';
 
 export function ProfileScreen({ user, onSignOut }: { user: AuthenticatedUser | null; onSignOut: () => void }) {
   const [bio, setBio] = useState(user?.bio ?? '');
-  const [avatar, setAvatar] = useState<string | null>(null);
+  const [avatar, setAvatar] = useState<string | null>(user?.avatarUrl ?? null);
   const [proof, setProof] = useState<string | null>(null);
   const [menuVisible, setMenuVisible] = useState(false);
   const [editing, setEditing] = useState(false);
@@ -15,8 +15,8 @@ export function ProfileScreen({ user, onSignOut }: { user: AuthenticatedUser | n
   const refresh = async () => {
     setRefreshing(true);
     if (user) {
-      const { data } = await supabase.from('profiles').select('bio, total_points').eq('id', user.id).single();
-      if (data) setBio(data.bio ?? '');
+      const { data } = await supabase.from('profiles').select('bio, total_points, avatar_url').eq('id', user.id).single();
+      if (data) { setBio(data.bio ?? ''); setAvatar(data.avatar_url ?? null); }
     }
     setRefreshing(false);
   };
@@ -35,6 +35,24 @@ export function ProfileScreen({ user, onSignOut }: { user: AuthenticatedUser | n
     Alert.alert(error ? 'Nao foi possivel salvar' : 'Perfil salvo', error?.message ?? 'Suas informacoes foram atualizadas.');
   };
 
+  const chooseAvatar = async () => {
+    if (!user) return;
+    const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.8 });
+    if (result.canceled) return;
+    const asset = result.assets[0];
+    try {
+      const file = await fetch(asset.uri).then((response) => response.blob());
+      const path = `${user.id}/${Date.now()}-${asset.fileName ?? 'profile.jpg'}`;
+      const upload = await supabase.storage.from('profile-images').upload(path, file, { contentType: asset.mimeType ?? 'image/jpeg', upsert: false });
+      if (upload.error) throw upload.error;
+      const publicUrl = supabase.storage.from('profile-images').getPublicUrl(path).data.publicUrl;
+      const { error } = await supabase.from('profiles').update({ avatar_url: publicUrl, updated_at: new Date().toISOString() }).eq('id', user.id);
+      if (error) throw error;
+      setAvatar(publicUrl);
+      Alert.alert('Foto salva', 'Sua foto de perfil foi atualizada.');
+    } catch (error) { Alert.alert('Não foi possível salvar a foto', error instanceof Error ? error.message : 'Tente novamente.'); }
+  };
+
   const signOut = async () => {
     const { error } = await supabase.auth.signOut();
     if (error) { Alert.alert('Nao foi possivel sair', error.message); return; }
@@ -47,7 +65,7 @@ export function ProfileScreen({ user, onSignOut }: { user: AuthenticatedUser | n
   return <ScrollView style={styles.container} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} colors={['#1B653E']} />}>
     <View style={styles.headerRow}><View><Text style={styles.kicker}>MINHA JORNADA</Text><Text style={styles.title}>Meu perfil</Text></View><TouchableOpacity style={{ width: 42, height: 42, borderRadius: 12, backgroundColor: '#E3EFE0', alignItems: 'center', justifyContent: 'center' }} accessibilityLabel="Abrir menu do perfil" onPress={() => setMenuVisible((current) => !current)}><Text style={{ color: '#1B653E', fontSize: 22 }}>☰</Text></TouchableOpacity></View>
     {menuVisible && <View style={{ position: 'absolute', right: 22, top: 105, zIndex: 5, backgroundColor: '#FFF', borderRadius: 12, paddingVertical: 5, width: 170, shadowColor: '#173A2A', shadowOpacity: 0.15, shadowRadius: 8, elevation: 5 }}><TouchableOpacity style={{ paddingHorizontal: 16, paddingVertical: 13 }} onPress={() => { setEditing(true); setMenuVisible(false); }}><Text style={{ color: '#173A2A', fontSize: 13, fontWeight: '700' }}>Editar perfil</Text></TouchableOpacity><TouchableOpacity style={{ paddingHorizontal: 16, paddingVertical: 13 }} onPress={signOut}><Text style={{ color: '#B33A32', fontSize: 13, fontWeight: '700' }}>Sair da conta</Text></TouchableOpacity></View>}
-    <View style={styles.profileHero}>{avatar ? <Image source={{ uri: avatar }} style={styles.avatar} /> : <View style={styles.avatarPlaceholder}><Text style={styles.avatarPlaceholderText}>{user.name.charAt(0).toUpperCase()}</Text></View>}<TouchableOpacity style={styles.avatarButton} onPress={async () => { const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.8 }); if (!result.canceled) setAvatar(result.assets[0].uri); }}><Text style={styles.avatarButtonText}>Editar foto</Text></TouchableOpacity><Text style={styles.name}>{user.name}</Text><Text style={styles.member}>{user.email}</Text></View>
+    <View style={styles.profileHero}>{avatar ? <Image source={{ uri: avatar }} style={styles.avatar} /> : <View style={styles.avatarPlaceholder}><Text style={styles.avatarPlaceholderText}>{user.name.charAt(0).toUpperCase()}</Text></View>}<TouchableOpacity style={styles.avatarButton} onPress={chooseAvatar}><Text style={styles.avatarButtonText}>Editar foto</Text></TouchableOpacity><Text style={styles.name}>{user.name}</Text><Text style={styles.member}>{user.email}</Text></View>
     <View style={styles.stats}><View><Text style={styles.statNumber}>{user.totalPoints}</Text><Text style={styles.statLabel}>PONTOS</Text></View><View style={styles.statLine} /><View><Text style={styles.statNumber}>{user.completedEvents.length}</Text><Text style={styles.statLabel}>ACOES</Text></View><View style={styles.statLine} /><View><Text style={styles.statNumber}>0h</Text><Text style={styles.statLabel}>HORAS</Text></View></View>
     <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}><Text style={styles.sectionTitle}>Sobre mim</Text>{editing && <TouchableOpacity onPress={saveProfile}><Text style={styles.save}>Salvar</Text></TouchableOpacity>}</View><TextInput style={[styles.bioInput, !editing && { backgroundColor: '#EEF1ED' }]} multiline value={bio} onChangeText={setBio} editable={editing} />
     <View style={styles.sectionHeader}><Text style={styles.sectionTitle}>Minhas participacoes</Text><Text style={styles.seeAll}>Ver historico</Text></View>
