@@ -6,6 +6,9 @@ create table if not exists public.profiles (
   name text not null,
   birth_date date,
   cep text,
+  street text not null default '',
+  neighborhood text not null default '',
+  city text not null default '',
   bio text not null default '',
   avatar_url text,
   total_points integer not null default 0 check (total_points >= 0),
@@ -42,6 +45,9 @@ create table if not exists public.participations (
 );
 
 alter table public.events add column if not exists event_end_at timestamptz not null default (now() + interval '1 day');
+alter table public.profiles add column if not exists street text not null default '';
+alter table public.profiles add column if not exists neighborhood text not null default '';
+alter table public.profiles add column if not exists city text not null default '';
 
 create or replace function public.cleanup_expired_participations()
 returns void
@@ -58,12 +64,19 @@ language plpgsql
 security definer set search_path = public
 as $$
 begin
-  insert into public.profiles (id, name, birth_date, cep)
+  insert into public.profiles (id, name, birth_date, cep, street, neighborhood, city)
   values (
     new.id,
     coalesce(new.raw_user_meta_data ->> 'name', split_part(new.email, '@', 1)),
-    nullif(new.raw_user_meta_data ->> 'birth_date', '')::date,
-    nullif(new.raw_user_meta_data ->> 'cep', '')
+    case
+      when new.raw_user_meta_data ->> 'birth_date' ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' then (new.raw_user_meta_data ->> 'birth_date')::date
+      when new.raw_user_meta_data ->> 'birth_date' ~ '^[0-9]{8}$' then to_date(new.raw_user_meta_data ->> 'birth_date', 'DDMMYYYY')
+      else null
+    end,
+    nullif(new.raw_user_meta_data ->> 'cep', ''),
+    coalesce(new.raw_user_meta_data ->> 'street', ''),
+    coalesce(new.raw_user_meta_data ->> 'neighborhood', ''),
+    coalesce(new.raw_user_meta_data ->> 'city', '')
   );
   return new;
 end;

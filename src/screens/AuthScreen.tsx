@@ -8,6 +8,10 @@ export function AuthScreen({ onAuthenticated }: { onAuthenticated: (user: Authen
   const [name, setName] = useState('');
   const [birthDate, setBirthDate] = useState('');
   const [cep, setCep] = useState('');
+  const [street, setStreet] = useState('');
+  const [neighborhood, setNeighborhood] = useState('');
+  const [city, setCity] = useState('');
+  const [loadingAddress, setLoadingAddress] = useState(false);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
 
@@ -22,7 +26,7 @@ export function AuthScreen({ onAuthenticated }: { onAuthenticated: (user: Authen
       : await supabase.auth.signUp({
         email: email.trim(),
         password,
-        options: { data: { name: name.trim(), birth_date: toIsoDate(birthDate), cep: cep.trim() } },
+        options: { data: { name: name.trim(), birth_date: toIsoDate(birthDate), cep: cep.trim(), street: street.trim(), neighborhood: neighborhood.trim(), city: city.trim() } },
       });
 
     if (result.error) {
@@ -52,15 +56,39 @@ export function AuthScreen({ onAuthenticated }: { onAuthenticated: (user: Authen
       birthDate: profile.birth_date ?? '',
       cep: profile.cep ?? '',
       email: result.data.user.email ?? email.trim(),
+      street: profile.street ?? '',
+      neighborhood: profile.neighborhood ?? '',
+      city: profile.city ?? '',
     });
     Alert.alert(isLogin ? 'Login realizado' : 'Conta criada', isLogin ? 'Bem-vinda de volta ao EcoAcao.' : 'Sua jornada sustentavel comeca agora.');
+  };
+
+  const lookupAddress = async () => {
+    const cleanCep = cep.replace(/\D/g, '');
+    if (cleanCep.length !== 8) return;
+    setLoadingAddress(true);
+    try {
+      const response = await fetch(`https://viacep.com.br/ws/${cleanCep}/json/`);
+      const address = await response.json();
+      if (address.erro) {
+        Alert.alert('CEP não encontrado', 'Confira o CEP informado.');
+        return;
+      }
+      setStreet(address.logradouro ?? '');
+      setNeighborhood(address.bairro ?? '');
+      setCity(address.localidade ?? '');
+    } catch {
+      Alert.alert('Não foi possível buscar o endereço', 'Verifique sua conexão e tente novamente.');
+    } finally {
+      setLoadingAddress(false);
+    }
   };
 
   return <KeyboardAvoidingView style={styles.container} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
     <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
       <View style={styles.header}><Text style={styles.kicker}>{isLogin ? 'BEM-VINDA DE VOLTA' : 'FAZER PARTE'}</Text><Text style={styles.title}>{isLogin ? 'Entrar na conta' : 'Comece sua jornada.'}</Text><Text style={styles.subtitle}>{isLogin ? 'Acompanhe seu impacto e suas horas complementares.' : 'Crie seu perfil e transforme boas intencoes em acoes.'}</Text></View>
       <View style={styles.switcher}><TouchableOpacity style={[styles.switchItem, !isLogin && styles.switchActive]} onPress={() => setIsLogin(false)}><Text style={[styles.switchText, !isLogin && styles.switchTextActive]}>Criar conta</Text></TouchableOpacity><TouchableOpacity style={[styles.switchItem, isLogin && styles.switchActive]} onPress={() => setIsLogin(true)}><Text style={[styles.switchText, isLogin && styles.switchTextActive]}>Ja tenho conta</Text></TouchableOpacity></View>
-      {!isLogin && <><Field label="Nome completo" placeholder="Como podemos te chamar?" value={name} onChangeText={setName} autoCapitalize="words" /><View style={styles.row}><View style={styles.half}><Field label="Data de nascimento" placeholder="DD/MM/AAAA" value={birthDate} onChangeText={setBirthDate} keyboardType="numeric" /></View><View style={styles.half}><Field label="CEP" placeholder="00000-000" value={cep} onChangeText={setCep} keyboardType="numeric" /></View></View></>}
+      {!isLogin && <><Field label="Nome completo" placeholder="Como podemos te chamar?" value={name} onChangeText={setName} autoCapitalize="words" /><View style={styles.row}><View style={styles.half}><Field label="Data de nascimento" placeholder="DD/MM/AAAA" value={birthDate} onChangeText={setBirthDate} keyboardType="numeric" /></View><View style={styles.half}><Field label="CEP" placeholder="00000-000" value={cep} onChangeText={setCep} keyboardType="numeric" onBlur={lookupAddress} /></View></View><Field label={loadingAddress ? 'Buscando endereço...' : 'Rua'} placeholder="Preenchido pelo CEP" value={street} onChangeText={setStreet} editable={!loadingAddress} /><View style={styles.row}><View style={styles.half}><Field label="Bairro" placeholder="Preenchido pelo CEP" value={neighborhood} onChangeText={setNeighborhood} editable={!loadingAddress} /></View><View style={styles.half}><Field label="Cidade" placeholder="Preenchido pelo CEP" value={city} onChangeText={setCity} editable={!loadingAddress} /></View></View></>}
       <Field label="E-mail" placeholder="voce@email.com" value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" />
       <Field label="Senha" placeholder="Crie uma senha segura" value={password} onChangeText={setPassword} secureTextEntry />
       <TouchableOpacity style={styles.submit} onPress={submit}><Text style={styles.submitText}>{isLogin ? 'Entrar no EcoAcao' : 'Criar minha conta'}</Text><Text style={styles.submitArrow}>›</Text></TouchableOpacity>
@@ -71,8 +99,10 @@ export function AuthScreen({ onAuthenticated }: { onAuthenticated: (user: Authen
 }
 
 function toIsoDate(value: string) {
+  const digits = value.replace(/\D/g, '');
+  if (digits.length === 8) return `${digits.slice(4)}-${digits.slice(2, 4)}-${digits.slice(0, 2)}`;
   const parts = value.trim().split('/');
-  return parts.length === 3 ? `${parts[2]}-${parts[1].padStart(2, '0')}-${parts[0].padStart(2, '0')}` : value.trim();
+  return parts.length === 3 ? `${parts[2]}-${parts[1].padStart(2, '0')}-${parts[0].padStart(2, '0')}` : '';
 }
 
 function Field({ label, ...props }: { label: string } & React.ComponentProps<typeof TextInput>) {

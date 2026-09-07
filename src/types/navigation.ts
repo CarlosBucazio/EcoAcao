@@ -41,4 +41,7 @@ export interface AuthenticatedUser extends UserProfile {
   birthDate: string;
   cep: string;
   email: string;
+  street?: string;
+  neighborhood?: string;
+  city?: string;
 }
