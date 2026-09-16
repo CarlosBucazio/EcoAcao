@@ -50,4 +50,5 @@ export interface AuthenticatedUser extends UserProfile {
   neighborhood?: string;
   city?: string;
   avatarUrl?: string;
+  instagram?: string;
 }

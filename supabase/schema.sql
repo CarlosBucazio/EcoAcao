@@ -10,6 +10,7 @@ create table if not exists public.profiles (
   neighborhood text not null default '',
   city text not null default '',
   bio text not null default '',
+  instagram text not null default '',
   avatar_url text,
   total_points integer not null default 0 check (total_points >= 0),
   created_at timestamptz not null default now(),
@@ -66,6 +67,7 @@ alter table public.events add column if not exists event_end_at timestamptz not 
 alter table public.profiles add column if not exists street text not null default '';
 alter table public.profiles add column if not exists neighborhood text not null default '';
 alter table public.profiles add column if not exists city text not null default '';
+alter table public.profiles add column if not exists instagram text not null default '';
 
 create or replace function public.cleanup_expired_participations()
 returns void
@@ -82,7 +84,7 @@ language plpgsql
 security definer set search_path = public
 as $$
 begin
-  insert into public.profiles (id, name, birth_date, cep, street, neighborhood, city)
+  insert into public.profiles (id, name, birth_date, cep, street, neighborhood, city, instagram)
   values (
     new.id,
     coalesce(new.raw_user_meta_data ->> 'name', split_part(new.email, '@', 1)),
@@ -94,7 +96,8 @@ begin
     nullif(new.raw_user_meta_data ->> 'cep', ''),
     coalesce(new.raw_user_meta_data ->> 'street', ''),
     coalesce(new.raw_user_meta_data ->> 'neighborhood', ''),
-    coalesce(new.raw_user_meta_data ->> 'city', '')
+    coalesce(new.raw_user_meta_data ->> 'city', ''),
+    coalesce(new.raw_user_meta_data ->> 'instagram', '')
   );
   return new;
 end;
@@ -202,3 +205,10 @@ create policy "profile_images_read" on storage.objects for select using (bucket_
 drop policy if exists "profile_images_insert_own" on storage.objects;
 create policy "profile_images_insert_own" on storage.objects for insert to authenticated
 with check (bucket_id = 'profile-images' and (storage.foldername(name))[1] = auth.uid()::text);
+drop policy if exists "profile_images_update_own" on storage.objects;
+create policy "profile_images_update_own" on storage.objects for update to authenticated
+using (bucket_id = 'profile-images' and (storage.foldername(name))[1] = auth.uid()::text)
+with check (bucket_id = 'profile-images' and (storage.foldername(name))[1] = auth.uid()::text);
+drop policy if exists "profile_images_delete_own" on storage.objects;
+create policy "profile_images_delete_own" on storage.objects for delete to authenticated
+using (bucket_id = 'profile-images' and (storage.foldername(name))[1] = auth.uid()::text);

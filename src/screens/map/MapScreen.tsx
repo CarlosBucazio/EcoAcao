@@ -3,18 +3,19 @@ import React, { useEffect, useState } from 'react';
 import { Alert, Image, Modal, RefreshControl, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import MapView, { Marker, Region } from 'react-native-maps';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { PLACES } from '../data/mockData';
-import { LocationType, MapPlace } from '../types/navigation';
-import { AuthenticatedUser } from '../types/navigation';
-import { supabase } from '../lib/supabase';
-import { loadExternalPlaces } from '../lib/externalPlaces';
+import { LocationType, MapPlace } from '../../types/navigation';
+import { AuthenticatedUser } from '../../types/navigation';
+import { supabase } from '../../lib/supabase';
+import { loadExternalPlaces } from '../../lib/externalPlaces';
+import { useAppSettings } from '../../context/AppSettingsContext';
 
-const initialRegion: Region = { latitude: -23.5617, longitude: -46.6562, latitudeDelta: 0.08, longitudeDelta: 0.08 };
+const initialRegion: Region = { latitude: -22.9068, longitude: -43.1729, latitudeDelta: 0.16, longitudeDelta: 0.16 };
 const markerColors: Record<LocationType, string> = { event: '#D56D38', disposal: '#3974A5', seedling: '#1B653E', plantSale: '#8A5A2B' };
 
 export default function MapScreen({ user }: { user: AuthenticatedUser | null }) {
   const insets = useSafeAreaInsets();
-  const [places, setPlaces] = useState<MapPlace[]>(PLACES);
+  const { colors, fontScale } = useAppSettings();
+  const [places, setPlaces] = useState<MapPlace[]>([]);
   const [selected, setSelected] = useState<MapPlace | null>(null);
   const [modalVisible, setModalVisible] = useState(false);
   const [title, setTitle] = useState('');
@@ -37,7 +38,7 @@ export default function MapScreen({ user }: { user: AuthenticatedUser | null }) 
     const { data } = await supabase.from('events').select('id, title, description, latitude, longitude, image_url, created_by').gt('event_end_at', new Date().toISOString());
     const remotePlaces: MapPlace[] = (data ?? []).map((event) => ({ id: event.id, title: event.title, description: event.description, latitude: event.latitude, longitude: event.longitude, type: 'event', createdBy: event.created_by, imageUrl: event.image_url ?? undefined, isRemote: true }));
     const externalPlaces = await loadExternalPlaces(initialRegion.latitude, initialRegion.longitude);
-    setPlaces([...PLACES, ...externalPlaces, ...remotePlaces]);
+    setPlaces([...externalPlaces, ...remotePlaces]);
   };
 
   const refresh = async () => {
@@ -124,11 +125,11 @@ export default function MapScreen({ user }: { user: AuthenticatedUser | null }) 
 
   const closeModal = () => { setModalVisible(false); setTitle(''); setDescription(''); setCep(''); setLocation(''); setLatitude(null); setLongitude(null); setHours(''); setImage(null); };
 
-  return <ScrollView style={styles.container} contentContainerStyle={{ flexGrow: 1, paddingBottom: 88 }} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} colors={['#1B653E']} />}>
-    <View style={styles.header}><Text style={styles.kicker}>EXPLORAR</Text><Text style={styles.title}>Mapa de impacto</Text><Text style={styles.subtitle}>Encontre ações e eventos perto de você.</Text></View>
+  return <ScrollView style={[styles.container, { backgroundColor: colors.background }]} contentContainerStyle={{ flexGrow: 1, paddingBottom: 88 }} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} colors={[colors.primary]} />}>
+    <View style={styles.header}><Text style={[styles.kicker, { color: colors.muted, fontSize: 11 * fontScale }]}>EXPLORAR</Text><Text style={[styles.title, { color: colors.text, fontSize: 29 * fontScale }]}>Mapa de impacto</Text><Text style={[styles.subtitle, { color: colors.muted, fontSize: 13 * fontScale }]}>Encontre ações e eventos perto de você.</Text></View>
     <MapView style={{ height: 420 }} initialRegion={initialRegion} showsUserLocation>{places.map((place) => <Marker key={place.id} coordinate={{ latitude: place.latitude, longitude: place.longitude }} pinColor={markerColors[place.type]} title={place.title} description={place.description} onPress={() => setSelected(place)} />)}</MapView>
-    <View style={styles.legend}>{(['event', 'disposal', 'seedling', 'plantSale'] as LocationType[]).map((type) => <View key={type} style={styles.legendItem}><View style={[styles.dot, { backgroundColor: markerColors[type] }]} /><Text style={styles.legendText}>{type === 'event' ? 'Eventos' : type === 'disposal' ? 'Coleta' : type === 'seedling' ? 'Distribuição' : 'Plantas'}</Text></View>)}</View>
-    <View style={[styles.bottomPanel, { marginBottom: insets.bottom + 88 }]}><View><Text style={styles.panelTitle}>{places.length} pontos mapeados</Text><Text style={styles.panelSub}>Atualizado agora</Text></View><TouchableOpacity style={styles.addButton} onPress={() => setModalVisible(true)}><Text style={styles.addButtonText}>+ Cadastrar evento</Text></TouchableOpacity></View>
+    <View style={styles.legend}>{(['event', 'disposal', 'plantSale'] as LocationType[]).map((type) => <View key={type} style={styles.legendItem}><View style={[styles.dot, { backgroundColor: markerColors[type] }]} /><Text style={styles.legendText}>{type === 'event' ? 'Eventos do EcoAção' : type === 'disposal' ? 'Coleta e reciclagem' : 'Venda e distribuição de plantas'}</Text></View>)}</View>
+    <View style={[styles.bottomPanel, { marginBottom: insets.bottom + 88, backgroundColor: colors.surface }]}><View><Text style={[styles.panelTitle, { color: colors.text }]}>{places.length} pontos mapeados</Text><Text style={[styles.panelSub, { color: colors.muted }]}>Atualizado agora</Text></View><TouchableOpacity style={[styles.addButton, { backgroundColor: colors.primary }]} onPress={() => setModalVisible(true)}><Text style={styles.addButtonText}>+ Cadastrar evento</Text></TouchableOpacity></View>
     {selected && <View style={[styles.selectedCard, { bottom: insets.bottom + 100 }]}>{selected.imageUrl && <Image source={{ uri: selected.imageUrl }} style={styles.selectedImage} />}<View style={styles.selectedCopy}><Text style={styles.selectedType}>EVENTO</Text><Text style={styles.selectedTitle}>{selected.title}</Text><Text style={styles.selectedDescription}>{selected.description}</Text>{selected.createdBy && selected.createdBy !== user?.id && <TouchableOpacity onPress={viewCreator}><Text style={styles.deleteText}>Ver perfil e seguir</Text></TouchableOpacity>}{selected.createdBy === user?.id && <TouchableOpacity onPress={deleteEvent}><Text style={styles.deleteText}>Excluir meu evento</Text></TouchableOpacity>}</View><TouchableOpacity onPress={() => setSelected(null)}><Text style={styles.close}>x</Text></TouchableOpacity></View>}
     <Modal visible={profileVisible} transparent animationType="slide" onRequestClose={() => setProfileVisible(false)}><View style={styles.modalBackdrop}><View style={styles.modal}><Text style={styles.modalTitle}>{creatorName}</Text><Text style={{ color: '#6F7D72', marginBottom: 16 }}>Perfil do criador do evento</Text><TouchableOpacity style={styles.confirm} onPress={toggleFollow}><Text style={styles.confirmText}>{followingCreator ? 'Deixar de seguir' : 'Seguir'}</Text></TouchableOpacity><TouchableOpacity onPress={() => setProfileVisible(false)}><Text style={styles.cancel}>Fechar</Text></TouchableOpacity></View></View></Modal>
     <Modal visible={modalVisible} transparent animationType="slide" onRequestClose={closeModal}><View style={styles.modalBackdrop}><View style={styles.modal}><Text style={styles.modalTitle}>Cadastrar novo evento</Text><TextInput value={title} onChangeText={setTitle} placeholder="Nome do evento" placeholderTextColor="#8B9890" style={styles.modalInput} /><TextInput value={description} onChangeText={setDescription} placeholder="Descrição do evento" placeholderTextColor="#8B9890" multiline style={[styles.modalInput, styles.textArea]} /><TextInput value={cep} onChangeText={setCep} onBlur={lookupCep} placeholder="CEP do local" placeholderTextColor="#8B9890" keyboardType="numeric" style={styles.modalInput} /><TextInput value={location} onChangeText={setLocation} placeholder="Local preenchido pelo CEP" placeholderTextColor="#8B9890" style={styles.modalInput} /><TextInput value={hours} onChangeText={setHours} placeholder="Duração em horas" placeholderTextColor="#8B9890" keyboardType="decimal-pad" style={styles.modalInput} /><TouchableOpacity style={styles.photoButton} onPress={chooseImage}><Text style={styles.photoText}>{image ? 'Foto selecionada' : 'Selecionar foto do evento'}</Text></TouchableOpacity>{image && <Image source={{ uri: image.uri }} style={styles.preview} />}<TouchableOpacity style={styles.confirm} onPress={addEvent} disabled={saving}><Text style={styles.confirmText}>{saving ? 'Salvando...' : 'Salvar evento'}</Text></TouchableOpacity><TouchableOpacity onPress={closeModal}><Text style={styles.cancel}>Cancelar</Text></TouchableOpacity></View></View></Modal>
