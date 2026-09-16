@@ -1,4 +1,4 @@
-  const fs = require('fs');
+const fs = require('fs');
 const { PDFDocument, StandardFonts, rgb } = require('pdf-lib');
 
 const output = 'Documentacao_Tecnica_EcoAcao_Respondida.pdf';
