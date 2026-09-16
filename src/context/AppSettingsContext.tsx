@@ -1,0 +1,122 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
+
+export type Language = 'pt-BR' | 'en';
+export type ThemeMode = 'light' | 'dark';
+export type AccentColor = 'green' | 'blue' | 'orange';
+
+const STORAGE_KEY = '@ecoacao/settings';
+
+const translations = {
+  'pt-BR': {
+    settings: 'Configurações',
+    appearance: 'Aparência',
+    darkMode: 'Modo escuro',
+    language: 'Idioma',
+    portuguese: 'Português',
+    english: 'Inglês',
+    textSize: 'Tamanho do texto',
+    colors: 'Cor de destaque',
+    accessibility: 'Acessibilidade',
+    account: 'Conta',
+    editAccount: 'Editar informações da conta',
+    save: 'Salvar alterações',
+    cancel: 'Cancelar',
+    logout: 'Sair da conta',
+    small: 'Pequeno',
+    medium: 'Médio',
+    large: 'Grande',
+  },
+  en: {
+    settings: 'Settings',
+    appearance: 'Appearance',
+    darkMode: 'Dark mode',
+    language: 'Language',
+    portuguese: 'Portuguese',
+    english: 'English',
+    textSize: 'Text size',
+    colors: 'Accent color',
+    accessibility: 'Accessibility',
+    account: 'Account',
+    editAccount: 'Edit account information',
+    save: 'Save changes',
+    cancel: 'Cancel',
+    logout: 'Log out',
+    small: 'Small',
+    medium: 'Medium',
+    large: 'Large',
+  },
+} as const;
+
+type TranslationKey = keyof typeof translations['pt-BR'];
+
+export type AppColors = {
+  background: string;
+  surface: string;
+  input: string;
+  primary: string;
+  primarySoft: string;
+  text: string;
+  muted: string;
+  border: string;
+  danger: string;
+};
+
+const accentColors: Record<AccentColor, string> = { green: '#1B653E', blue: '#2364AA', orange: '#C56A35' };
+
+function getColors(mode: ThemeMode, accent: AccentColor): AppColors {
+  const primary = accentColors[accent];
+  return mode === 'dark'
+    ? { background: '#101713', surface: '#1B261F', input: '#243229', primary, primarySoft: '#294C37', text: '#F1F5EF', muted: '#B3C0B6', border: '#35443A', danger: '#F08378' }
+    : { background: '#F5F6F1', surface: '#FFFFFF', input: '#EEF1ED', primary, primarySoft: '#E3EFE0', text: '#173A2A', muted: '#6F7D72', border: '#E3E8E2', danger: '#B33A32' };
+}
+
+interface SettingsContextValue {
+  themeMode: ThemeMode;
+  language: Language;
+  fontScale: number;
+  accentColor: AccentColor;
+  colors: AppColors;
+  t: (key: TranslationKey) => string;
+  setThemeMode: (mode: ThemeMode) => void;
+  setLanguage: (language: Language) => void;
+  setFontScale: (scale: number) => void;
+  setAccentColor: (color: AccentColor) => void;
+}
+
+const SettingsContext = createContext<SettingsContextValue | null>(null);
+
+export function AppSettingsProvider({ children }: { children: React.ReactNode }) {
+  const [themeMode, setThemeMode] = useState<ThemeMode>('light');
+  const [language, setLanguage] = useState<Language>('pt-BR');
+  const [fontScale, setFontScale] = useState(1);
+  const [accentColor, setAccentColor] = useState<AccentColor>('green');
+
+  useEffect(() => {
+    AsyncStorage.getItem(STORAGE_KEY).then((value) => {
+      if (!value) return;
+      try {
+        const saved = JSON.parse(value) as Partial<{ themeMode: ThemeMode; language: Language; fontScale: number; accentColor: AccentColor }>;
+        if (saved.themeMode === 'light' || saved.themeMode === 'dark') setThemeMode(saved.themeMode);
+        if (saved.language === 'pt-BR' || saved.language === 'en') setLanguage(saved.language);
+        if (saved.fontScale === 0.9 || saved.fontScale === 1 || saved.fontScale === 1.2) setFontScale(saved.fontScale);
+        if (saved.accentColor === 'green' || saved.accentColor === 'blue' || saved.accentColor === 'orange') setAccentColor(saved.accentColor);
+      } catch {
+        AsyncStorage.removeItem(STORAGE_KEY);
+      }
+    });
+  }, []);
+
+  useEffect(() => {
+    AsyncStorage.setItem(STORAGE_KEY, JSON.stringify({ themeMode, language, fontScale, accentColor }));
+  }, [themeMode, language, fontScale, accentColor]);
+
+  const value = useMemo(() => ({ themeMode, language, fontScale, accentColor, colors: getColors(themeMode, accentColor), t: (key: TranslationKey) => translations[language][key], setThemeMode, setLanguage, setFontScale, setAccentColor }), [themeMode, language, fontScale, accentColor]);
+  return <SettingsContext.Provider value={value}>{children}</SettingsContext.Provider>;
+}
+
+export function useAppSettings() {
+  const context = useContext(SettingsContext);
+  if (!context) throw new Error('useAppSettings must be used inside AppSettingsProvider');
+  return context;
+}
