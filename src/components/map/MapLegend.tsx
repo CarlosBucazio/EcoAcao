@@ -1,4 +1,3 @@
-import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { LocationType } from '../../types/navigation';
 import { MARKER_COLORS, legendLabel } from './mapConstants';

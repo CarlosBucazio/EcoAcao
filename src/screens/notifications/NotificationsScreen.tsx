@@ -1,70 +1,19 @@
-import React, { useCallback, useState } from 'react';
 import { RefreshControl, ScrollView, StyleSheet, Text } from 'react-native';
-import { useIsFocused } from '@react-navigation/native';
-import { supabase } from '../../lib/supabase';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAppSettings } from '../../context/AppSettingsContext';
-import { NotificationListItem, NotificationRow } from '../../components/notifications/NotificationListItem';
+import { useNotifications } from '../../hooks/useNotifications';
+import { NotificationListItem } from '../../components/notifications/NotificationListItem';
 
 export function NotificationsScreen({ user, onUnreadChange }: { user: { id: string } | null; onUnreadChange: (count: number) => void }) {
+  const insets = useSafeAreaInsets();
   const { colors, fontScale } = useAppSettings();
-  const [items, setItems] = useState<NotificationRow[]>([]);
-  const [refreshing, setRefreshing] = useState(false);
-  const focused = useIsFocused();
-
-  const load = useCallback(async () => {
-    if (!user) return;
-
-    setRefreshing(true);
-
-    try {
-      const { data } = await supabase
-        .from('notifications')
-        .select('id, type, read_at, created_at, actor:actor_id(name), event:event_id(title)')
-        .eq('recipient_id', user.id)
-        .order('created_at', { ascending: false })
-        .limit(50);
-
-      const notifications = (data ?? []) as unknown as NotificationRow[];
-      setItems(notifications);
-      updateUnreadCount(notifications);
-    } finally {
-      setRefreshing(false);
-    }
-  }, [user, onUnreadChange]);
-
-  React.useEffect(() => {
-    if (focused) load();
-  }, [focused, load]);
-
-  const markRead = async (item: NotificationRow) => {
-    if (item.read_at) return;
-
-    const readAt = new Date().toISOString();
-    await supabase
-      .from('notifications')
-      .update({ read_at: readAt })
-      .eq('id', item.id)
-      .eq('recipient_id', user?.id);
-
-    setItems((current) => {
-      const updatedItems = current.map((row) => (
-        row.id === item.id ? { ...row, read_at: readAt } : row
-      ));
-
-      updateUnreadCount(updatedItems);
-      return updatedItems;
-    });
-  };
-
-  function updateUnreadCount(notifications: NotificationRow[]) {
-    const unreadCount = notifications.filter((notification) => !notification.read_at).length;
-    onUnreadChange(unreadCount);
-  }
+  const { items, refreshing, load, markRead } = useNotifications(user, onUnreadChange);
 
   return (
     <ScrollView
       style={[styles.container, { backgroundColor: colors.background }]}
-      contentContainerStyle={styles.content}
+      contentContainerStyle={[styles.content, { paddingTop: insets.top + 16 }]}
+      nestedScrollEnabled
       refreshControl={
         <RefreshControl
           refreshing={refreshing}
@@ -100,8 +49,8 @@ const styles = StyleSheet.create({
   },
   content: {
     padding: 22,
-    paddingTop: 55,
-    paddingBottom: 110,
+    flexGrow: 1,
+    paddingBottom: 24,
   },
   kicker: {
     color: '#6F7D72',

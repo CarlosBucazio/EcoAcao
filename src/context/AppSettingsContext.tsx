@@ -1,5 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
+import { EVENT_CATEGORIES, EventCategory } from '../data/categories';
 
 export type Language = 'pt-BR' | 'en';
 export type ThemeMode = 'light' | 'dark';
@@ -82,6 +83,8 @@ interface SettingsContextValue {
   setLanguage: (language: Language) => void;
   setFontScale: (scale: number) => void;
   setAccentColor: (color: AccentColor) => void;
+  interests: EventCategory[];
+  toggleInterest: (category: EventCategory) => void;
 }
 
 const SettingsContext = createContext<SettingsContextValue | null>(null);
@@ -91,16 +94,21 @@ export function AppSettingsProvider({ children }: { children: React.ReactNode })
   const [language, setLanguage] = useState<Language>('pt-BR');
   const [fontScale, setFontScale] = useState(1);
   const [accentColor, setAccentColor] = useState<AccentColor>('green');
+  const [interests, setInterests] = useState<EventCategory[]>([...EVENT_CATEGORIES]);
 
   useEffect(() => {
     AsyncStorage.getItem(STORAGE_KEY).then((value) => {
       if (!value) return;
       try {
-        const saved = JSON.parse(value) as Partial<{ themeMode: ThemeMode; language: Language; fontScale: number; accentColor: AccentColor }>;
+        const saved = JSON.parse(value) as Partial<{ themeMode: ThemeMode; language: Language; fontScale: number; accentColor: AccentColor; interests: EventCategory[] }>;
         if (saved.themeMode === 'light' || saved.themeMode === 'dark') setThemeMode(saved.themeMode);
         if (saved.language === 'pt-BR' || saved.language === 'en') setLanguage(saved.language);
         if (saved.fontScale === 0.9 || saved.fontScale === 1 || saved.fontScale === 1.2) setFontScale(saved.fontScale);
         if (saved.accentColor === 'green' || saved.accentColor === 'blue' || saved.accentColor === 'orange') setAccentColor(saved.accentColor);
+        if (Array.isArray(saved.interests)) {
+          const valid = saved.interests.filter((item): item is EventCategory => (EVENT_CATEGORIES as readonly string[]).includes(item));
+          if (valid.length) setInterests(valid);
+        }
       } catch {
         AsyncStorage.removeItem(STORAGE_KEY);
       }
@@ -108,10 +116,14 @@ export function AppSettingsProvider({ children }: { children: React.ReactNode })
   }, []);
 
   useEffect(() => {
-    AsyncStorage.setItem(STORAGE_KEY, JSON.stringify({ themeMode, language, fontScale, accentColor }));
-  }, [themeMode, language, fontScale, accentColor]);
+    AsyncStorage.setItem(STORAGE_KEY, JSON.stringify({ themeMode, language, fontScale, accentColor, interests }));
+  }, [themeMode, language, fontScale, accentColor, interests]);
 
-  const value = useMemo(() => ({ themeMode, language, fontScale, accentColor, colors: getColors(themeMode, accentColor), t: (key: TranslationKey) => translations[language][key], setThemeMode, setLanguage, setFontScale, setAccentColor }), [themeMode, language, fontScale, accentColor]);
+  const toggleInterest = (category: EventCategory) => {
+    setInterests((current) => (current.includes(category) ? current.filter((item) => item !== category) : [...current, category]));
+  };
+
+  const value = useMemo(() => ({ themeMode, language, fontScale, accentColor, colors: getColors(themeMode, accentColor), t: (key: TranslationKey) => translations[language][key], setThemeMode, setLanguage, setFontScale, setAccentColor, interests, toggleInterest }), [themeMode, language, fontScale, accentColor, interests]);
   return <SettingsContext.Provider value={value}>{children}</SettingsContext.Provider>;
 }
 

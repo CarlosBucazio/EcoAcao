@@ -1,4 +1,3 @@
-import React from 'react';
 import { Image, Linking, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { VideoItem } from '../../types/navigation';
 
@@ -11,7 +10,7 @@ export function VideoCard({ video, colors }: VideoCardProps) {
   return (
     <TouchableOpacity style={[styles.videoCard, { backgroundColor: colors.surface, borderColor: colors.border }]} onPress={() => Linking.openURL(video.youtubeUrl)}>
       <View>
-        <Image source={{ uri: video.thumbnail }} style={styles.videoImage} />
+        <Image source={typeof video.thumbnail === 'number' ? video.thumbnail : { uri: video.thumbnail }} style={styles.videoImage} />
         <View style={styles.duration}><Text style={styles.durationText}>{video.duration}</Text></View>
       </View>
       <View style={styles.videoCopy}>

@@ -14,3 +14,16 @@ export function legendLabel(type: LocationType) {
   if (type === 'disposal') return 'Coleta e reciclagem';
   return 'Venda e distribuição de plantas';
 }
+
+export const MARKER_LABELS: Record<LocationType, string> = {
+  event: 'E',
+  disposal: 'C',
+  seedling: 'R',
+  plantSale: 'P',
+};
+
+export function placeSourceLabel(source?: 'supabase' | 'google' | 'openstreetmap' | 'mock') {
+  if (source === 'google') return 'Google Places';
+  if (source === 'openstreetmap') return 'OpenStreetMap';
+  return 'Evento EcoAção';
+}
