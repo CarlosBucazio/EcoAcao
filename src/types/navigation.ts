@@ -7,18 +7,25 @@ export interface EventItem {
   points: number;
   category: string;
   description?: string;
-  image: string;
+  image: string | number;
   location: string;
   hours?: number;
   isRemote?: boolean;
+  checkinCode?: string;
 }
 
 export interface VideoItem {
   id: string;
   title: string;
   youtubeUrl: string;
-  thumbnail: string;
+  thumbnail: string | number;
   duration: string;
+}
+
+export interface QuizQuestion {
+  question: string;
+  options: string[];
+  answer: number;
 }
 
 export interface MapPlace {
@@ -28,6 +35,7 @@ export interface MapPlace {
   latitude: number;
   longitude: number;
   type: LocationType;
+  category?: string;
   createdBy?: string;
   imageUrl?: string;
   isRemote?: boolean;
@@ -38,7 +46,6 @@ export interface UserProfile {
   name: string;
   bio: string;
   totalPoints: number;
-  completedEvents: EventItem[];
 }
 
 export interface AuthenticatedUser extends UserProfile {

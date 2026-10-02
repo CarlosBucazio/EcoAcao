@@ -40,6 +40,7 @@ create table if not exists public.participations (
   event_id uuid not null references public.events(id) on delete cascade,
   status text not null default 'pending' check (status in ('pending', 'approved', 'rejected')),
   proof_url text,
+  checkin_code text,
   completed_at timestamptz,
   created_at timestamptz not null default now(),
   unique (user_id, event_id)
@@ -68,6 +69,18 @@ alter table public.profiles add column if not exists street text not null defaul
 alter table public.profiles add column if not exists neighborhood text not null default '';
 alter table public.profiles add column if not exists city text not null default '';
 alter table public.profiles add column if not exists instagram text not null default '';
+alter table public.participations add column if not exists checkin_code text;
+
+-- Gera um código curto (ex: A1B2C9) que a pessoa mostra na entrada do evento.
+create or replace function public.generate_checkin_code()
+returns text
+language sql
+as $$
+  select upper(substr(md5(random()::text || clock_timestamp()::text), 1, 6));
+$$;
+
+alter table public.participations alter column checkin_code set default public.generate_checkin_code();
+update public.participations set checkin_code = public.generate_checkin_code() where checkin_code is null;
 
 create or replace function public.cleanup_expired_participations()
 returns void

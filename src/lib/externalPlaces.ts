@@ -20,10 +20,12 @@ type GooglePlace = {
 };
 
 export async function loadExternalPlaces(latitude: number, longitude: number, radius = 15000): Promise<MapPlace[]> {
-  const [openStreetMap, google] = await Promise.all([
+  const [openStreetMapResult, googleResult] = await Promise.allSettled([
     loadOpenStreetMapPlaces(latitude, longitude, radius),
     googleKey ? loadGooglePlaces(latitude, longitude, radius) : Promise.resolve([]),
   ]);
+  const openStreetMap = openStreetMapResult.status === 'fulfilled' ? openStreetMapResult.value : [];
+  const google = googleResult.status === 'fulfilled' ? googleResult.value : [];
   const known = new Set<string>();
   return [...google, ...openStreetMap].filter((place) => {
     const key = `${place.title.toLowerCase()}-${place.latitude.toFixed(4)}-${place.longitude.toFixed(4)}`;
@@ -38,8 +40,15 @@ async function loadOpenStreetMapPlaces(latitude: number, longitude: number, radi
   const endpoints = ['https://overpass-api.de/api/interpreter', 'https://overpass.kumi.systems/api/interpreter'];
   let response: Response | null = null;
   for (const endpoint of endpoints) {
-    const candidate = await fetch(`${endpoint}?data=${encodeURIComponent(query)}`, { headers: { Accept: 'application/json' } });
-    if (candidate.ok) { response = candidate; break; }
+    try {
+      const candidate = await fetch(`${endpoint}?data=${encodeURIComponent(query)}`, { headers: { Accept: 'application/json' } });
+      if (candidate.ok) {
+        response = candidate;
+        break;
+      }
+    } catch {
+      continue;
+    }
   }
   if (!response) return [];
   const payload = await response.json() as { elements?: OSMElement[] };
