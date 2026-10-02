@@ -1,7 +1,5 @@
 # EcoAção
 
-Aplicativo mobile para encontrar e participar de ações ambientais, como reciclagem, distribuição de mudas e reflorestamento. Os eventos e participações podem ser integrados ao Supabase.
-
 ## Tecnologias
 
 - React Native e Expo
@@ -49,5 +47,3 @@ Para abrir diretamente no navegador:
 ```bash
 npm run web
 ```
-
-O app pode ser executado no Expo Go sem credenciais do Supabase em modo local de visualização. Para autenticação, eventos e persistência remota, configure `EXPO_PUBLIC_SUPABASE_URL` e `EXPO_PUBLIC_SUPABASE_ANON_KEY` em um arquivo `.env` local. O mapa Android usa tiles do OpenStreetMap sem chave; `EXPO_PUBLIC_GOOGLE_PLACES_API_KEY` é opcional para buscar locais adicionais.
