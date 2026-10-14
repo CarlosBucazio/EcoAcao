@@ -2,8 +2,8 @@ import { useEffect, useState } from 'react';
 import { Alert } from 'react-native';
 import { AuthenticatedUser, MapPlace } from '../types/navigation';
 import { hasSupabaseConfig, supabase } from '../lib/supabase';
-import { loadExternalPlaces } from '../lib/externalPlaces';
-import { EVENT_MAP_FIELDS, mapEventRowsToPlaces } from '../lib/mapPlaces';
+import { showError } from '../lib/errors';
+import { loadMapPlaces } from '../lib/mapPlaces';
 import { filterPlaces } from '../data/categories';
 import { RIO_DE_JANEIRO_REGION } from '../components/map/mapConstants';
 import { useAppSettings } from '../context/AppSettingsContext';
@@ -20,16 +20,12 @@ export function useMapEvents(user: AuthenticatedUser | null) {
   const [creatorName, setCreatorName] = useState('');
   const [followingCreator, setFollowingCreator] = useState(false);
   const [profileVisible, setProfileVisible] = useState(false);
+  const [placesError, setPlacesError] = useState(false);
 
   const loadEvents = async () => {
-    if (!hasSupabaseConfig) {
-      const externalPlaces = await loadExternalPlaces(INITIAL_REGION.latitude, INITIAL_REGION.longitude);
-      setPlaces(externalPlaces);
-      return;
-    }
-    const { data } = await supabase.from('events').select(EVENT_MAP_FIELDS).gt('event_end_at', new Date().toISOString());
-    const externalPlaces = await loadExternalPlaces(INITIAL_REGION.latitude, INITIAL_REGION.longitude);
-    setPlaces([...externalPlaces, ...mapEventRowsToPlaces(data ?? [])]);
+    const result = await loadMapPlaces(INITIAL_REGION.latitude, INITIAL_REGION.longitude);
+    setPlaces(result.places);
+    setPlacesError(result.failed);
   };
 
   const eventForm = useEventForm(user, loadEvents);
@@ -48,7 +44,7 @@ export function useMapEvents(user: AuthenticatedUser | null) {
     if (!selected?.isRemote || !user || selected.createdBy !== user.id || !hasSupabaseConfig) return;
     const { error } = await supabase.from('events').delete().eq('id', selected.id).eq('created_by', user.id);
     if (error) {
-      Alert.alert('Não foi possível excluir', error.message);
+      showError('Não foi possível excluir', error);
       return;
     }
     setPlaces((current) => current.filter((place) => place.id !== selected.id));
@@ -76,6 +72,7 @@ export function useMapEvents(user: AuthenticatedUser | null) {
 
   return {
     initialRegion: INITIAL_REGION,
+    placesError,
     visiblePlaces,
     search,
     setSearch,

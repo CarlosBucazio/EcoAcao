@@ -9,12 +9,14 @@ import { MapSummaryPanel } from '../../components/map/MapSummaryPanel';
 import { FilterChips } from '../../components/home/FilterChips';
 import { SearchBar } from '../../components/home/SearchBar';
 import { EventFormModal } from '../../components/map/EventFormModal';
+import { WebMap } from '../../components/map/WebMap';
 
 export default function MapScreenWeb({ user }: { user: AuthenticatedUser | null }) {
   const insets = useSafeAreaInsets();
   const { colors, fontScale, interests, toggleInterest } = useAppSettings();
   const {
     visiblePlaces,
+    placesError,
     search,
     setSearch,
     refreshing,
@@ -35,6 +37,11 @@ export default function MapScreenWeb({ user }: { user: AuthenticatedUser | null 
         <SearchBar value={search} onChangeText={setSearch} colors={colors} fontScale={fontScale} />
         <FilterChips filters={[...EVENT_CATEGORIES]} activeFilters={interests} colors={colors} onToggle={toggleInterest} />
       </View>
+
+      <WebMap places={visiblePlaces} />
+      {placesError && (
+        <Text style={{ color: colors.muted, marginHorizontal: 22, marginTop: 8, fontSize: 12 }}>Alguns pontos não puderam ser carregados. Puxe para atualizar.</Text>
+      )}
 
       <View style={styles.list}>
         {visiblePlaces.map((place) => (

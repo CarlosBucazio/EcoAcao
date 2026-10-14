@@ -1,8 +1,7 @@
 import { useEffect, useState } from 'react';
 import { AuthenticatedUser, MapPlace } from '../types/navigation';
 import { hasSupabaseConfig, supabase } from '../lib/supabase';
-import { loadExternalPlaces } from '../lib/externalPlaces';
-import { EVENT_MAP_FIELDS, mapEventRowsToPlaces } from '../lib/mapPlaces';
+import { loadMapPlaces } from '../lib/mapPlaces';
 import { filterPlaces } from '../data/categories';
 import { RIO_DE_JANEIRO_REGION } from '../components/map/mapConstants';
 import { useAppSettings } from '../context/AppSettingsContext';
@@ -23,23 +22,10 @@ export function useMapEventsWeb(user: AuthenticatedUser | null) {
 
   const loadPlaces = async () => {
     setLoadingPlaces(true);
-    setPlacesError(false);
-    try {
-      if (!hasSupabaseConfig) {
-        const externalPlaces = await loadExternalPlaces(RIO_LATITUDE, RIO_LONGITUDE);
-        setPlaces(externalPlaces);
-        return;
-      }
-      const [{ data }, externalPlaces] = await Promise.all([
-        supabase.from('events').select(EVENT_MAP_FIELDS).gt('event_end_at', new Date().toISOString()),
-        loadExternalPlaces(RIO_LATITUDE, RIO_LONGITUDE),
-      ]);
-      setPlaces([...externalPlaces, ...mapEventRowsToPlaces(data ?? [])]);
-    } catch {
-      setPlacesError(true);
-    } finally {
-      setLoadingPlaces(false);
-    }
+    const result = await loadMapPlaces(RIO_LATITUDE, RIO_LONGITUDE);
+    setPlaces(result.places);
+    setPlacesError(result.failed);
+    setLoadingPlaces(false);
   };
 
   const eventForm = useEventForm(user, loadPlaces);

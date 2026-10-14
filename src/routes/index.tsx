@@ -1,24 +1,26 @@
-import React from 'react';
-import { View, Text, StyleSheet } from 'react-native';
+import { DefaultTheme, NavigationContainer, Theme } from '@react-navigation/native';
+import { useAppSettings } from '../context/AppSettingsContext';
+import { linking } from './linking';
+import { TabRoutes } from './TabRoutes';
+import { RoutesProps } from './types';
 
-export default function Routes() {
+export default function Routes(props: RoutesProps) {
+  const { colors } = useAppSettings();
+  const theme: Theme = {
+    ...DefaultTheme,
+    colors: {
+      ...DefaultTheme.colors,
+      primary: colors.primary,
+      background: colors.background,
+      card: colors.surface,
+      text: colors.text,
+      border: colors.border,
+    },
+  };
+
   return (
-    <View style={styles.container}>
-      <Text style={styles.text}>EcoAção · Sistema Carregado</Text>
-    </View>
+    <NavigationContainer linking={linking} theme={theme}>
+      <TabRoutes {...props} />
+    </NavigationContainer>
   );
 }
-
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    backgroundColor: '#F5F6F1',
-  },
-  text: {
-    fontSize: 16,
-    fontWeight: 'bold',
-    color: '#173A2A',
-  },
-});

@@ -5,6 +5,7 @@ import { EVENT_CATEGORIES } from '../data/categories';
 import { EVENTS, QUIZ_QUESTIONS, VIDEOS } from '../data/mockData';
 import { formatDate, getTimeGreeting } from '../lib/date';
 import { hasSupabaseConfig, supabase } from '../lib/supabase';
+import { showError } from '../lib/errors';
 import { AuthenticatedUser, EventItem } from '../types/navigation';
 import { useAppSettings } from '../context/AppSettingsContext';
 
@@ -100,7 +101,7 @@ export function useHomeScreen(user: AuthenticatedUser | null) {
       .select('checkin_code')
       .single();
     if (error) {
-      Alert.alert('Não foi possível fazer o check-in', error.message);
+      showError('Não foi possível fazer o check-in', error);
       return;
     }
     setRegisteredEventIds((current) => [...current, selectedEvent.id]);

@@ -1,5 +1,5 @@
-import { Platform, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
-import MapView, { Marker, UrlTile } from 'react-native-maps';
+import { RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import MapView, { Marker, PROVIDER_GOOGLE } from 'react-native-maps';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AuthenticatedUser } from '../../types/navigation';
 import { useAppSettings } from '../../context/AppSettingsContext';
@@ -19,7 +19,7 @@ export default function MapScreen({ user }: { user: AuthenticatedUser | null }) 
   const insets = useSafeAreaInsets();
   const { colors, fontScale, interests, toggleInterest } = useAppSettings();
   const {
-    initialRegion, visiblePlaces, search, setSearch, selected, setSelected, refreshing, refresh, deleteEvent,
+    initialRegion, placesError, visiblePlaces, search, setSearch, selected, setSelected, refreshing, refresh, deleteEvent,
     creatorName, followingCreator, profileVisible, setProfileVisible, viewCreator, toggleFollow, eventForm,
   } = useMapEvents(user);
 
@@ -39,16 +39,13 @@ export default function MapScreen({ user }: { user: AuthenticatedUser | null }) 
 
       <MapView
         style={styles.map}
+        provider={PROVIDER_GOOGLE}
         initialRegion={initialRegion}
-        mapType={Platform.OS === 'android' ? 'none' : 'standard'}
+        showsUserLocation
+        showsMyLocationButton
+        toolbarEnabled={false}
+        loadingEnabled
       >
-        {Platform.OS === 'android' && (
-          <UrlTile
-            urlTemplate="https://basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png"
-            maximumZ={19}
-            tileSize={256}
-          />
-        )}
         {visiblePlaces.map((place) => (
           <Marker
             key={place.id}
@@ -61,8 +58,8 @@ export default function MapScreen({ user }: { user: AuthenticatedUser | null }) 
         ))}
       </MapView>
 
-      {Platform.OS === 'android' && (
-        <Text style={styles.attribution}>© OpenStreetMap contributors · © CARTO</Text>
+      {placesError && (
+        <Text style={[styles.attribution, { color: colors.muted }]}>Alguns pontos não puderam ser carregados. Puxe para atualizar.</Text>
       )}
 
       <MapLegend style={styles.legend} />
@@ -125,7 +122,7 @@ const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#F5F6F1' },
   content: { flexGrow: 1, paddingBottom: 24 },
   filtersRow: { paddingHorizontal: 22 },
-  map: { height: 420 },
+  map: { height: 420, marginHorizontal: 18, marginTop: 12, borderRadius: 20, overflow: 'hidden' },
   legend: { marginHorizontal: 18, marginTop: 12, marginBottom: 16, backgroundColor: '#FFF', borderRadius: 12, padding: 10, shadowColor: '#173A2A', shadowOpacity: 0.12, shadowRadius: 8, elevation: 3 },
   attribution: { color: '#6F7D72', fontSize: 10, textAlign: 'right', marginHorizontal: 18, marginTop: 4 },
 });
