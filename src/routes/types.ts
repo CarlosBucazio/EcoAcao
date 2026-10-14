@@ -1,4 +1,6 @@
-﻿import { AuthenticatedUser } from '../types/navigation';
+﻿import { ReactElement } from 'react';
+import { BottomTabNavigationOptions } from '@react-navigation/bottom-tabs';
+import { AuthenticatedUser } from '../types/navigation';
 import { ROUTES } from './routeNames';
 
 export type RootTabParamList = {
@@ -14,4 +16,10 @@ export type RoutesProps = {
   onAuthenticated: (user: AuthenticatedUser) => void;
   onSignOut: () => void;
   onUserUpdate: (user: AuthenticatedUser) => void;
+};
+
+export type TabRouteDefinition = {
+  name: keyof RootTabParamList;
+  options: BottomTabNavigationOptions;
+  render: () => ReactElement;
 };
