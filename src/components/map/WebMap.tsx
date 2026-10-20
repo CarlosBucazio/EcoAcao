@@ -46,7 +46,7 @@ function buildHtml(places: MapPlace[]) {
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <style>html,body,#map{height:100%;margin:0}</style></head><body><div id="map"></div><script>
 var map=L.map('map').setView([${RIO_DE_JANEIRO_REGION.latitude},${RIO_DE_JANEIRO_REGION.longitude}],12);
-L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,attribution:'Tiles © Esri'}).addTo(map);
+L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'}).addTo(map);
 var places=${json};
 places.forEach(function(p){
   var m=L.circleMarker([p.lat,p.lng],{radius:9,color:'#fff',weight:2,fillColor:p.color,fillOpacity:1}).addTo(map);

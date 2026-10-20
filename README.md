@@ -11,13 +11,14 @@
 
 ```text
 src/
-	app/          Inicialização, sessão e navegação por abas
+	app/          Inicialização e carregamento da sessão
+	routes/       Navegador raiz, composição das abas, nomes, tipos e links
 	components/   Componentes reutilizáveis agrupados por área
 	context/      Preferências e configurações compartilhadas
 	data/         Categorias e dados demonstrativos
 	hooks/        Estado, regras de tela e operações de dados
 	lib/          Supabase, datas e integrações externas
-	screens/      Composição visual das telas
+	screens/      Telas agrupadas por área: cadastro, início, mapa, alertas e perfil
 	types/        Tipos compartilhados de navegação e domínio
 supabase/       Esquema e scripts do banco
 ```
@@ -25,13 +26,15 @@ supabase/       Esquema e scripts do banco
 ### Fluxo de responsabilidades
 
 - `App.tsx` encaminha para `src/app/AppRoot.tsx`, que prepara as preferências e a sessão.
-- `AppNavigator.tsx` define as abas e conecta cada rota à tela correspondente.
+- `src/routes/AppNavigator.tsx` configura o navegador raiz e o tema; `TabRoutes.tsx` compõe a navegação por abas e aplica as regras de autenticação.
+- Cada tela declara sua rota e suas opções em um arquivo `*Route.tsx` na própria pasta de `screens/`.
+- `routeNames.ts`, `types.ts` e `linking.ts` mantêm, respectivamente, os nomes, os parâmetros tipados e os caminhos das rotas em um só lugar.
 - `screens/` compõe a interface a partir de componentes; estado e operações ficam nos hooks correspondentes em `hooks/`.
 - `components/` contém blocos visuais reutilizáveis. Estilos simples ficam próximos ao componente que os utiliza; os estilos dependentes de tema recebem `colors` por props.
 - `data/`, `lib/` e `types/` mantêm dados, integrações e contratos compartilhados fora da interface.
 - `MapScreen.tsx` é a implementação nativa; `MapScreen.web.tsx` é a alternativa para web, sem dependência do mapa nativo.
 
-O material didático usa Expo Router, mas este projeto está configurado com React Navigation e `AppNavigator`. A separação entre navegação, telas, componentes e lógica é aplicada sem trocar o mecanismo de rotas existente.
+O projeto usa React Navigation. As rotas atuais são `Inicio` (`/`), `Mapa` (`/mapa`), `Perfil` (`/perfil`), `Notificações` (`/alertas`) e `Conta` (`/conta`). A navegação por abas mostra `Notificações` para usuários autenticados e `Conta` para visitantes.
 
 ## Executar
 

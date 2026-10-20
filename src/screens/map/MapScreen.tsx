@@ -1,11 +1,10 @@
 import { RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
-import MapView, { Marker, PROVIDER_GOOGLE } from 'react-native-maps';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AuthenticatedUser } from '../../types/navigation';
 import { useAppSettings } from '../../context/AppSettingsContext';
 import { useMapEvents } from '../../hooks/useMapEvents';
 import { EVENT_CATEGORIES } from '../../data/categories';
-import { MARKER_COLORS } from '../../components/map/mapConstants';
+import { OpenStreetMap } from '../../components/map/OpenStreetMap';
 import { MapHeader } from '../../components/map/MapHeader';
 import { MapLegend } from '../../components/map/MapLegend';
 import { MapSummaryPanel } from '../../components/map/MapSummaryPanel';
@@ -19,7 +18,7 @@ export default function MapScreen({ user }: { user: AuthenticatedUser | null }) 
   const insets = useSafeAreaInsets();
   const { colors, fontScale, interests, toggleInterest } = useAppSettings();
   const {
-    initialRegion, placesError, visiblePlaces, search, setSearch, selected, setSelected, refreshing, refresh, deleteEvent,
+    placesError, visiblePlaces, search, setSearch, selected, setSelected, refreshing, refresh, deleteEvent,
     creatorName, followingCreator, profileVisible, setProfileVisible, viewCreator, toggleFollow, eventForm,
   } = useMapEvents(user);
 
@@ -37,26 +36,7 @@ export default function MapScreen({ user }: { user: AuthenticatedUser | null }) 
         <FilterChips filters={[...EVENT_CATEGORIES]} activeFilters={interests} colors={colors} onToggle={toggleInterest} />
       </View>
 
-      <MapView
-        style={styles.map}
-        provider={PROVIDER_GOOGLE}
-        initialRegion={initialRegion}
-        showsUserLocation
-        showsMyLocationButton
-        toolbarEnabled={false}
-        loadingEnabled
-      >
-        {visiblePlaces.map((place) => (
-          <Marker
-            key={place.id}
-            coordinate={{ latitude: place.latitude, longitude: place.longitude }}
-            pinColor={MARKER_COLORS[place.type]}
-            title={place.title}
-            description={place.description}
-            onPress={() => setSelected(place)}
-          />
-        ))}
-      </MapView>
+      <OpenStreetMap style={styles.map} places={visiblePlaces} onSelect={setSelected} />
 
       {placesError && (
         <Text style={[styles.attribution, { color: colors.muted }]}>Alguns pontos não puderam ser carregados. Puxe para atualizar.</Text>

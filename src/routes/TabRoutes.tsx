@@ -1,17 +1,14 @@
 import { useState } from 'react';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { AuthScreen } from '../screens/cadastro/AuthScreen';
-import { HomeScreen } from '../screens/home/HomeScreen';
-import MapScreen from '../screens/map/MapScreen';
-import { NotificationsScreen } from '../screens/notifications/NotificationsScreen';
-import { ProfileScreen } from '../screens/profile/ProfileScreen';
 import { useAppSettings } from '../context/AppSettingsContext';
-import { ROUTES } from './routeNames';
-import { RoutesProps, RootTabParamList } from './types';
+import { RoutesProps, RootTabParamList, TabRouteDefinition } from './types';
 import { getTabScreenOptions } from './tabScreenOptions';
-import { TabIcon } from './TabIcon';
-import { NotificationsTabIcon } from './NotificationsTabIcon';
+import { createHomeRoute } from '../screens/home/HomeRoute';
+import { createMapRoute } from '../screens/map/MapRoute';
+import { createProfileRoute } from '../screens/profile/ProfileRoute';
+import { createNotificationsRoute } from '../screens/notifications/NotificationsRoute';
+import { createAccountRoute } from '../screens/cadastro/AccountRoute';
 
 const Tab = createBottomTabNavigator<RootTabParamList>();
 
@@ -19,64 +16,25 @@ export function TabRoutes({ user, onAuthenticated, onSignOut, onUserUpdate }: Ro
   const insets = useSafeAreaInsets();
   const { colors, fontScale } = useAppSettings();
   const [unreadNotifications, setUnreadNotifications] = useState(0);
+  const routes: TabRouteDefinition[] = [
+    createHomeRoute(user, onUserUpdate),
+    createMapRoute(user),
+    createProfileRoute(user, onSignOut, onUserUpdate),
+  ];
+
+  if (user) {
+    routes.push(createNotificationsRoute(user, setUnreadNotifications, unreadNotifications));
+  } else {
+    routes.push(createAccountRoute(onAuthenticated));
+  }
 
   return (
     <Tab.Navigator screenOptions={getTabScreenOptions({ colors, fontScale }, insets)}>
-      <Tab.Screen
-        name={ROUTES.home}
-        options={{
-          tabBarLabel: 'Inicio',
-          tabBarIcon: ({ color, focused }) => <TabIcon color={color} name={focused ? 'home' : 'home-outline'} />,
-        }}
-      >
-        {() => <HomeScreen user={user} onUserUpdate={onUserUpdate} />}
-      </Tab.Screen>
-
-      <Tab.Screen
-        name={ROUTES.map}
-        options={{
-          tabBarLabel: 'Mapa',
-          tabBarIcon: ({ color, focused }) => <TabIcon color={color} name={focused ? 'map' : 'map-outline'} />,
-        }}
-      >
-        {() => <MapScreen user={user} />}
-      </Tab.Screen>
-
-      <Tab.Screen
-        name={ROUTES.profile}
-        options={{
-          tabBarLabel: 'Perfil',
-          tabBarIcon: ({ color, focused }) => <TabIcon color={color} name={focused ? 'person' : 'person-outline'} />,
-        }}
-      >
-        {() => <ProfileScreen user={user} onSignOut={onSignOut} onUserUpdate={onUserUpdate} />}
-      </Tab.Screen>
-
-      {user && (
-        <Tab.Screen
-          name={ROUTES.notifications}
-          options={{
-            tabBarLabel: 'Alertas',
-            tabBarIcon: ({ color, focused }) => (
-              <NotificationsTabIcon color={color} focused={focused} unread={unreadNotifications} />
-            ),
-          }}
-        >
-          {() => <NotificationsScreen user={user} onUnreadChange={setUnreadNotifications} />}
+      {routes.map((route) => (
+        <Tab.Screen key={route.name} name={route.name} options={route.options}>
+          {route.render}
         </Tab.Screen>
-      )}
-
-      {!user && (
-        <Tab.Screen
-          name={ROUTES.account}
-          options={{
-            tabBarLabel: 'Conta',
-            tabBarIcon: ({ color, focused }) => <TabIcon color={color} name={focused ? 'leaf' : 'leaf-outline'} />,
-          }}
-        >
-          {() => <AuthScreen onAuthenticated={onAuthenticated} />}
-        </Tab.Screen>
-      )}
+      ))}
     </Tab.Navigator>
   );
 }
