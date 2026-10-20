@@ -2,6 +2,7 @@ import { useState } from 'react';
 import * as ImagePicker from 'expo-image-picker';
 import { Alert } from 'react-native';
 import { hasSupabaseConfig, supabase } from '../lib/supabase';
+import { showError } from '../lib/errors';
 import { AuthenticatedUser } from '../types/navigation';
 import { EVENT_CATEGORIES, EventCategory } from '../data/categories';
 
@@ -48,7 +49,7 @@ export function useEventForm(user: AuthenticatedUser | null, onCreated: () => Pr
       setLatitude(Number(results[0].lat));
       setLongitude(Number(results[0].lon));
     } catch (error) {
-      Alert.alert('Local não encontrado', error instanceof Error ? error.message : 'Confira o CEP.');
+      showError('Local não encontrado', error, 'Confira o CEP.');
       setLatitude(null);
       setLongitude(null);
     }
@@ -92,7 +93,6 @@ export function useEventForm(user: AuthenticatedUser | null, onCreated: () => Pr
         location,
         latitude,
         longitude,
-        points: 0,
         hours: duration,
       });
       if (error) throw error;
@@ -100,7 +100,7 @@ export function useEventForm(user: AuthenticatedUser | null, onCreated: () => Pr
       close();
       Alert.alert('Evento criado', 'Ele já está salvo e aparece no mapa.');
     } catch (error) {
-      Alert.alert('Não foi possível criar', error instanceof Error ? error.message : 'Tente novamente.');
+      showError('Não foi possível criar', error);
     } finally {
       setSaving(false);
     }

@@ -4,8 +4,9 @@ import * as ImagePicker from 'expo-image-picker';
 import { AuthenticatedUser, EventItem } from '../types/navigation';
 import { hasSupabaseConfig, supabase } from '../lib/supabase';
 import { formatDate } from '../lib/date';
+import { showError } from '../lib/errors';
 
-export type ProfileForm = {
+type ProfileForm = {
   name: string;
   birthDate: string;
   cep: string;
@@ -153,7 +154,7 @@ export function useProfileScreen(user: AuthenticatedUser | null, onUserUpdate: (
       onUserUpdate({ ...user, avatarUrl: publicUrl });
       Alert.alert('Foto salva', 'Sua foto de perfil foi atualizada.');
     } catch (error) {
-      Alert.alert('Não foi possível salvar a foto', error instanceof Error ? error.message : 'Tente novamente.');
+      showError('Não foi possível salvar a foto', error);
     }
   };
 
@@ -164,7 +165,7 @@ export function useProfileScreen(user: AuthenticatedUser | null, onUserUpdate: (
     }
     const { error } = await supabase.auth.signOut();
     if (error) {
-      Alert.alert('Não foi possível sair', error.message);
+      showError('Não foi possível sair', error);
       return;
     }
     setMenuVisible(false);

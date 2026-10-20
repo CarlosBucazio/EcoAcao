@@ -9,12 +9,13 @@ type QuizModalProps = {
   currentIndex: number;
   score: number;
   finished: boolean;
+  rewardMessage: string | null;
   colors: AppColors;
   onAnswer: (optionIndex: number) => void;
   onClose: () => void;
 };
 
-export function QuizModal({ visible, questions, currentIndex, score, finished, colors, onAnswer, onClose }: QuizModalProps) {
+export function QuizModal({ visible, questions, currentIndex, score, finished, rewardMessage, colors, onAnswer, onClose }: QuizModalProps) {
   const currentQuestion = questions[currentIndex];
   return (
     <ModalSheet visible={visible} colors={colors} onClose={onClose}>
@@ -22,7 +23,7 @@ export function QuizModal({ visible, questions, currentIndex, score, finished, c
         <>
           <Text style={[styles.eyebrow, { color: colors.primary }]}>RESULTADO</Text>
           <Text style={[styles.title, { color: colors.text }]}>Você acertou {score} de {questions.length} perguntas.</Text>
-          <Text style={[styles.subtitle, { color: colors.muted }]}>{score > 0 ? 'Você ganhou +10 pontos no seu perfil.' : 'Tente novamente para ganhar pontos.'}</Text>
+          <Text style={[styles.subtitle, { color: colors.muted }]}>{rewardMessage ?? (score > 0 ? 'Registrando sua recompensa...' : 'Tente novamente para ganhar pontos.')}</Text>
           <TouchableOpacity style={[styles.button, { backgroundColor: colors.primary }]} onPress={onClose}>
             <Text style={styles.buttonText}>Concluir</Text>
           </TouchableOpacity>

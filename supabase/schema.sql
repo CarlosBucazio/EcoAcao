@@ -64,12 +64,28 @@ create table if not exists public.notifications (
   created_at timestamptz not null default now()
 );
 
+create table if not exists public.quiz_rewards (
+  user_id uuid not null references public.profiles(id) on delete cascade,
+  week_start date not null,
+  awarded_at timestamptz not null default now(),
+  primary key (user_id, week_start)
+);
+
 alter table public.events add column if not exists event_end_at timestamptz not null default (now() + interval '1 day');
 alter table public.profiles add column if not exists street text not null default '';
 alter table public.profiles add column if not exists neighborhood text not null default '';
 alter table public.profiles add column if not exists city text not null default '';
 alter table public.profiles add column if not exists instagram text not null default '';
 alter table public.participations add column if not exists checkin_code text;
+
+create index if not exists events_end_at_date_idx on public.events (event_end_at, date);
+create index if not exists events_created_by_idx on public.events (created_by);
+create index if not exists participations_event_id_idx on public.participations (event_id);
+create index if not exists participations_user_created_at_idx on public.participations (user_id, created_at desc);
+create index if not exists follows_following_follower_idx on public.follows (following_id, follower_id);
+create index if not exists notifications_recipient_created_at_idx on public.notifications (recipient_id, created_at desc);
+create index if not exists notifications_actor_id_idx on public.notifications (actor_id);
+create index if not exists notifications_event_id_idx on public.notifications (event_id);
 
 -- Gera um código curto (ex: A1B2C9) que a pessoa mostra na entrada do evento.
 create or replace function public.generate_checkin_code()
@@ -85,16 +101,81 @@ update public.participations set checkin_code = public.generate_checkin_code() w
 create or replace function public.cleanup_expired_participations()
 returns void
 language sql
-security definer set search_path = public
+security definer set search_path = ''
 as $$
-  delete from public.participations
-  where event_id in (select id from public.events where event_end_at <= now());
+  delete from public.participations as participation
+  where participation.event_id in (
+    select event_record.id
+    from public.events as event_record
+    where event_record.event_end_at <= now()
+  );
 $$;
+
+revoke all on function public.cleanup_expired_participations() from public, anon, authenticated;
+
+create or replace function public.award_weekly_quiz_reward(p_answers integer[])
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  current_user_id uuid := auth.uid();
+  current_week date := date_trunc('week', now() at time zone 'UTC')::date;
+  correct_answers integer;
+  updated_points integer;
+begin
+  if current_user_id is null then
+    raise exception 'Authentication required';
+  end if;
+
+  if coalesce(array_length(p_answers, 1), 0) <> 3 then
+    return jsonb_build_object('awarded', false, 'reason', 'invalid_answers');
+  end if;
+
+  correct_answers :=
+    (case when p_answers[1] = 1 then 1 else 0 end)
+    + (case when p_answers[2] = 2 then 1 else 0 end)
+    + (case when p_answers[3] = 0 then 1 else 0 end);
+
+  if correct_answers = 0 then
+    return jsonb_build_object('awarded', false, 'reason', 'no_correct_answers');
+  end if;
+
+  insert into public.quiz_rewards (user_id, week_start)
+  values (current_user_id, current_week)
+  on conflict (user_id, week_start) do nothing;
+
+  if not found then
+    select profile.total_points
+    into updated_points
+    from public.profiles as profile
+    where profile.id = current_user_id;
+
+    return jsonb_build_object('awarded', false, 'reason', 'already_awarded', 'total_points', updated_points);
+  end if;
+
+  update public.profiles as profile
+  set total_points = profile.total_points + 10,
+      updated_at = now()
+  where profile.id = current_user_id
+  returning profile.total_points into updated_points;
+
+  if updated_points is null then
+    raise exception 'Profile not found';
+  end if;
+
+  return jsonb_build_object('awarded', true, 'total_points', updated_points);
+end;
+$$;
+
+revoke all on function public.award_weekly_quiz_reward(integer[]) from public, anon;
+grant execute on function public.award_weekly_quiz_reward(integer[]) to authenticated;
 
 create or replace function public.handle_new_user()
 returns trigger
 language plpgsql
-security definer set search_path = public
+security definer set search_path = ''
 as $$
 begin
   insert into public.profiles (id, name, birth_date, cep, street, neighborhood, city, instagram)
@@ -126,11 +207,35 @@ alter table public.events enable row level security;
 alter table public.participations enable row level security;
 alter table public.follows enable row level security;
 alter table public.notifications enable row level security;
+alter table public.quiz_rewards enable row level security;
 
 drop policy if exists "profiles_select_own" on public.profiles;
 create policy "profiles_select_own" on public.profiles for select using (auth.uid() = id);
+
+create or replace function public.get_creator_profile(p_creator_id uuid)
+returns table(name text)
+language sql
+stable
+security definer set search_path = ''
+as $$
+  select profile.name
+  from public.profiles as profile
+  where profile.id = p_creator_id
+    and auth.uid() is not null
+    and auth.uid() <> profile.id;
+$$;
+
+revoke all on function public.get_creator_profile(uuid) from public, anon;
+grant execute on function public.get_creator_profile(uuid) to authenticated;
+
 drop policy if exists "profiles_update_own" on public.profiles;
 create policy "profiles_update_own" on public.profiles for update using (auth.uid() = id) with check (auth.uid() = id);
+
+revoke update on public.profiles from anon, authenticated;
+grant update (name, birth_date, cep, street, neighborhood, city, bio, instagram, avatar_url, updated_at)
+  on public.profiles to authenticated;
+
+revoke all on public.quiz_rewards from public, anon, authenticated;
 
 drop policy if exists "events_read_authenticated" on public.events;
 create policy "events_read_authenticated" on public.events for select to authenticated using (true);
@@ -139,12 +244,19 @@ create policy "events_create_own" on public.events for insert to authenticated w
 drop policy if exists "events_delete_own" on public.events;
 create policy "events_delete_own" on public.events for delete to authenticated using (auth.uid() = created_by);
 
+revoke insert on public.events from anon, authenticated;
+grant insert (created_by, title, description, date, event_end_at, category, image_url, location, latitude, longitude, hours)
+  on public.events to authenticated;
+
 drop policy if exists "participations_read_own" on public.participations;
 create policy "participations_read_own" on public.participations for select using (auth.uid() = user_id);
 drop policy if exists "participations_create_own" on public.participations;
 create policy "participations_create_own" on public.participations for insert with check (auth.uid() = user_id);
 drop policy if exists "participations_update_own" on public.participations;
-create policy "participations_update_own" on public.participations for update using (auth.uid() = user_id) with check (auth.uid() = user_id);
+
+revoke insert on public.participations from anon, authenticated;
+grant insert (user_id, event_id) on public.participations to authenticated;
+revoke update on public.participations from anon, authenticated;
 
 drop policy if exists "follows_read_related" on public.follows;
 create policy "follows_read_related" on public.follows for select using (auth.uid() = follower_id or auth.uid() = following_id);
@@ -153,17 +265,25 @@ create policy "follows_create_own" on public.follows for insert with check (auth
 drop policy if exists "follows_delete_own" on public.follows;
 create policy "follows_delete_own" on public.follows for delete using (auth.uid() = follower_id);
 
+revoke insert on public.follows from anon, authenticated;
+grant insert (follower_id, following_id) on public.follows to authenticated;
+
 drop policy if exists "notifications_read_own" on public.notifications;
 create policy "notifications_read_own" on public.notifications for select using (auth.uid() = recipient_id);
 drop policy if exists "notifications_update_own" on public.notifications;
 create policy "notifications_update_own" on public.notifications for update using (auth.uid() = recipient_id) with check (auth.uid() = recipient_id);
 
+revoke update on public.notifications from anon, authenticated;
+grant update (read_at) on public.notifications to authenticated;
+
 create or replace function public.notify_new_event()
-returns trigger language plpgsql security definer set search_path = public
+returns trigger language plpgsql security definer set search_path = ''
 as $$
 begin
   insert into public.notifications (recipient_id, actor_id, type, event_id)
-  select id, new.created_by, 'new_event', new.id from public.profiles where id <> new.created_by;
+  select profile.id, new.created_by, 'new_event', new.id
+  from public.profiles as profile
+  where profile.id <> new.created_by;
   return new;
 end;
 $$;
@@ -172,7 +292,7 @@ drop trigger if exists on_event_created_notify on public.events;
 create trigger on_event_created_notify after insert on public.events for each row execute procedure public.notify_new_event();
 
 create or replace function public.notify_new_follower()
-returns trigger language plpgsql security definer set search_path = public
+returns trigger language plpgsql security definer set search_path = ''
 as $$
 begin
   insert into public.notifications (recipient_id, actor_id, type)
@@ -183,8 +303,6 @@ $$;
 
 drop trigger if exists on_follow_created_notify on public.follows;
 create trigger on_follow_created_notify after insert on public.follows for each row execute procedure public.notify_new_follower();
-
-grant execute on function public.cleanup_expired_participations() to authenticated;
 
 -- Limpa os check-ins expirados mesmo quando nenhum usuário abre o aplicativo.
 create extension if not exists pg_cron with schema extensions;

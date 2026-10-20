@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { useIsFocused } from '@react-navigation/native';
 import { hasSupabaseConfig, supabase } from '../lib/supabase';
 import { NotificationRow } from '../components/notifications/NotificationListItem';
+import { showError } from '../lib/errors';
 
 export function useNotifications(user: { id: string } | null, onUnreadChange: (count: number) => void) {
   const [items, setItems] = useState<NotificationRow[]>([]);
@@ -16,16 +17,23 @@ export function useNotifications(user: { id: string } | null, onUnreadChange: (c
     }
     setRefreshing(true);
     try {
-      const { data } = await supabase
+      const { data, error } = await supabase
         .from('notifications')
         .select('id, type, read_at, created_at, actor:actor_id(name), event:event_id(title)')
         .eq('recipient_id', user.id)
         .order('created_at', { ascending: false })
         .limit(50);
 
+      if (error) {
+        showError('Não foi possível carregar as notificações', error);
+        return;
+      }
+
       const notifications = (data ?? []) as unknown as NotificationRow[];
       setItems(notifications);
       updateUnreadCount(notifications);
+    } catch (error) {
+      showError('Não foi possível carregar as notificações', error);
     } finally {
       setRefreshing(false);
     }
@@ -44,11 +52,15 @@ export function useNotifications(user: { id: string } | null, onUnreadChange: (c
     if (item.read_at || !hasSupabaseConfig || !user) return;
 
     const readAt = new Date().toISOString();
-    await supabase
+    const { error } = await supabase
       .from('notifications')
       .update({ read_at: readAt })
       .eq('id', item.id)
       .eq('recipient_id', user.id);
+    if (error) {
+      showError('Não foi possível marcar a notificação como lida', error);
+      return;
+    }
 
     setItems((current) => {
       const updatedItems = current.map((row) => (row.id === item.id ? { ...row, read_at: readAt } : row));

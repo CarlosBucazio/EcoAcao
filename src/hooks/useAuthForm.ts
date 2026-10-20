@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Alert } from 'react-native';
 import { AuthenticatedUser } from '../types/navigation';
 import { hasSupabaseConfig, supabase } from '../lib/supabase';
+import { showError } from '../lib/errors';
 
 type Profile = {
   name: string;
@@ -70,7 +71,7 @@ export function useAuthForm(onAuthenticated: (user: AuthenticatedUser) => void) 
         });
 
     if (result.error) {
-      Alert.alert('Não foi possível continuar', result.error.message);
+      showError('Não foi possível continuar', result.error);
       return;
     }
     if (!isLogin && !result.data.session) {

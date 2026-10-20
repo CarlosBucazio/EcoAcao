@@ -10,13 +10,21 @@ type FilterChipsProps<T extends string> = {
 
 export function FilterChips<T extends string>({ filters, activeFilters, colors, onToggle }: FilterChipsProps<T>) {
   return (
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filters}>
+    <ScrollView
+      horizontal
+      style={styles.filterScroller}
+      showsHorizontalScrollIndicator={false}
+      contentContainerStyle={styles.filters}
+    >
       {filters.map((item) => {
         const active = activeFilters.includes(item);
         return (
           <TouchableOpacity
             key={item}
             onPress={() => onToggle(item)}
+            accessibilityRole="button"
+            accessibilityState={{ selected: active }}
+            accessibilityLabel={`${item}, filtro ${active ? 'ativo' : 'inativo'}`}
             style={[
               styles.filter,
               { borderColor: colors.border },
@@ -32,8 +40,9 @@ export function FilterChips<T extends string>({ filters, activeFilters, colors, 
 }
 
 const styles = StyleSheet.create({
-  filters: { gap: 8, paddingVertical: 18 },
-  filter: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 20, borderWidth: 1 },
+  filterScroller: { height: 64, flexGrow: 0, flexShrink: 0 },
+  filters: { alignItems: 'center', gap: 8, paddingVertical: 12 },
+  filter: { minHeight: 40, justifyContent: 'center', paddingHorizontal: 14, paddingVertical: 8, borderRadius: 20, borderWidth: 1 },
   filterText: { fontSize: 12, fontWeight: '600' },
   filterTextActive: { color: '#FFF' },
 });

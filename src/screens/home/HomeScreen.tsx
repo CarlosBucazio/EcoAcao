@@ -15,7 +15,7 @@ import { QuizModal } from '../../components/home/QuizModal';
 import { QuizPromptCard } from '../../components/home/QuizPromptCard';
 import { VideosSection } from '../../components/home/VideosSection';
 
-export function HomeScreen({ user }: { user: AuthenticatedUser | null }) {
+export function HomeScreen({ user, onUserUpdate }: { user: AuthenticatedUser | null; onUserUpdate: (user: AuthenticatedUser) => void }) {
   const insets = useSafeAreaInsets();
   const { colors, fontScale, interests, toggleInterest } = useAppSettings();
   const {
@@ -33,7 +33,7 @@ export function HomeScreen({ user }: { user: AuthenticatedUser | null }) {
     quiz,
     filteredVideos,
     greeting,
-  } = useHomeScreen(user);
+  } = useHomeScreen(user, onUserUpdate);
 
   return (
     <ScrollView
@@ -77,6 +77,7 @@ export function HomeScreen({ user }: { user: AuthenticatedUser | null }) {
         currentIndex={quiz.currentIndex}
         score={quiz.score}
         finished={quiz.finished}
+        rewardMessage={quiz.rewardMessage}
         colors={colors}
         onAnswer={quiz.answer}
         onClose={quiz.close}

@@ -5,6 +5,7 @@ import { EVENT_CATEGORIES } from '../data/categories';
 import { EVENTS, QUIZ_QUESTIONS, VIDEOS } from '../data/mockData';
 import { formatDate, getTimeGreeting } from '../lib/date';
 import { hasSupabaseConfig, supabase } from '../lib/supabase';
+import { showError } from '../lib/errors';
 import { AuthenticatedUser, EventItem } from '../types/navigation';
 import { useAppSettings } from '../context/AppSettingsContext';
 
@@ -22,7 +23,13 @@ type RemoteEvent = {
   hours: number;
 };
 
-export function useHomeScreen(user: AuthenticatedUser | null) {
+type QuizRewardResult = {
+  awarded: boolean;
+  reason?: string;
+  total_points?: number;
+};
+
+export function useHomeScreen(user: AuthenticatedUser | null, onUserUpdate: (user: AuthenticatedUser) => void) {
   const { interests } = useAppSettings();
   const [search, setSearch] = useState('');
   const [selectedEvent, setSelectedEvent] = useState<EventItem | null>(null);
@@ -33,20 +40,22 @@ export function useHomeScreen(user: AuthenticatedUser | null) {
   const [quizVisible, setQuizVisible] = useState(false);
   const [quizIndex, setQuizIndex] = useState(0);
   const [quizScore, setQuizScore] = useState(0);
+  const [quizAnswers, setQuizAnswers] = useState<number[]>([]);
+  const [quizRewardMessage, setQuizRewardMessage] = useState<string | null>(null);
   const [quizFinished, setQuizFinished] = useState(false);
   const [greeting, setGreeting] = useState(getTimeGreeting);
   const isFocused = useIsFocused();
 
   const filteredEvents = useMemo(() => events.filter((event) => {
     const matchesCategory = interests.includes(event.category as (typeof EVENT_CATEGORIES)[number]);
-    const normalizedSearch = search.trim().toLocaleLowerCase();
-    const searchableText = [event.title, event.category, event.location, event.description ?? ''].join(' ').toLocaleLowerCase();
+    const normalizedSearch = normalizeSearch(search);
+    const searchableText = normalizeSearch([event.title, event.category, event.location, event.description ?? ''].join(' '));
     return matchesCategory && (!normalizedSearch || searchableText.includes(normalizedSearch));
   }), [events, interests, search]);
 
   const filteredVideos = useMemo(() => {
-    const normalizedSearch = search.trim().toLocaleLowerCase();
-    return normalizedSearch ? VIDEOS.filter((video) => video.title.toLocaleLowerCase().includes(normalizedSearch)) : VIDEOS;
+    const normalizedSearch = normalizeSearch(search);
+    return normalizedSearch ? VIDEOS.filter((video) => normalizeSearch(video.title).includes(normalizedSearch)) : VIDEOS;
   }, [search]);
 
   useEffect(() => {
@@ -57,7 +66,6 @@ export function useHomeScreen(user: AuthenticatedUser | null) {
         setEvents(EVENTS);
         return;
       }
-      await supabase.rpc('cleanup_expired_participations');
       const [{ data: remoteEvents }, { data: participations }] = await Promise.all([
         loadRemoteEvents(),
         supabase.from('participations').select('event_id').eq('user_id', user.id),
@@ -100,7 +108,7 @@ export function useHomeScreen(user: AuthenticatedUser | null) {
       .select('checkin_code')
       .single();
     if (error) {
-      Alert.alert('Não foi possível fazer o check-in', error.message);
+      showError('Não foi possível fazer o check-in', error);
       return;
     }
     setRegisteredEventIds((current) => [...current, selectedEvent.id]);
@@ -111,11 +119,15 @@ export function useHomeScreen(user: AuthenticatedUser | null) {
   const openQuiz = () => {
     setQuizIndex(0);
     setQuizScore(0);
+    setQuizAnswers([]);
     setQuizFinished(false);
+    setQuizRewardMessage(null);
     setQuizVisible(true);
   };
 
   const answerQuiz = (optionIndex: number) => {
+    const answers = [...quizAnswers, optionIndex];
+    setQuizAnswers(answers);
     const nextScore = quizScore + (optionIndex === QUIZ_QUESTIONS[quizIndex].answer ? 1 : 0);
     setQuizScore(nextScore);
     if (quizIndex < QUIZ_QUESTIONS.length - 1) {
@@ -123,12 +135,36 @@ export function useHomeScreen(user: AuthenticatedUser | null) {
       return;
     }
     setQuizFinished(true);
-    if (user && nextScore > 0 && hasSupabaseConfig) {
-      void supabase
-        .from('profiles')
-        .update({ total_points: user.totalPoints + 10, updated_at: new Date().toISOString() })
-        .eq('id', user.id);
+    if (nextScore === 0) {
+      setQuizRewardMessage('Tente novamente para ganhar pontos.');
+      return;
     }
+    if (!user || !hasSupabaseConfig) {
+      setQuizRewardMessage('Conecte sua conta ao Supabase para registrar os pontos.');
+      return;
+    }
+
+    setQuizRewardMessage('Registrando sua recompensa...');
+    void supabase.rpc('award_weekly_quiz_reward', { p_answers: answers }).then((result: { data: QuizRewardResult | null; error: unknown | null }) => {
+      const { data, error } = result;
+      if (error) {
+        setQuizRewardMessage('Não foi possível registrar seus pontos. Tente novamente mais tarde.');
+        showError('Não foi possível registrar a pontuação', error);
+        return;
+      }
+      if (data?.awarded && typeof data.total_points === 'number') {
+        onUserUpdate({ ...user, totalPoints: data.total_points });
+        setQuizRewardMessage('Você ganhou +10 pontos no seu perfil.');
+      } else if (data?.reason === 'already_awarded' && typeof data.total_points === 'number') {
+        onUserUpdate({ ...user, totalPoints: data.total_points });
+        setQuizRewardMessage('A recompensa desta semana já foi resgatada.');
+      } else {
+        setQuizRewardMessage('Tente novamente para ganhar pontos.');
+      }
+    }).catch((error: unknown) => {
+      setQuizRewardMessage('Não foi possível registrar seus pontos. Tente novamente mais tarde.');
+      showError('Não foi possível registrar a pontuação', error);
+    });
   };
 
   const quiz = {
@@ -136,6 +172,7 @@ export function useHomeScreen(user: AuthenticatedUser | null) {
     currentIndex: quizIndex,
     score: quizScore,
     finished: quizFinished,
+    rewardMessage: quizRewardMessage,
     open: openQuiz,
     close: () => setQuizVisible(false),
     answer: answerQuiz,
@@ -192,4 +229,8 @@ function mergeEvents(remoteEvents: RemoteEvent[]) {
     isRemote: true,
   }));
   return [...remote, ...EVENTS.filter((mock) => !remote.some((event) => event.title.toLocaleLowerCase() === mock.title.toLocaleLowerCase()))];
+}
+
+function normalizeSearch(value: string) {
+  return value.trim().toLocaleLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 }

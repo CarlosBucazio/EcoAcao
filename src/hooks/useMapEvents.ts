@@ -2,8 +2,8 @@ import { useEffect, useState } from 'react';
 import { Alert } from 'react-native';
 import { AuthenticatedUser, MapPlace } from '../types/navigation';
 import { hasSupabaseConfig, supabase } from '../lib/supabase';
-import { loadExternalPlaces } from '../lib/externalPlaces';
-import { EVENT_MAP_FIELDS, mapEventRowsToPlaces } from '../lib/mapPlaces';
+import { showError } from '../lib/errors';
+import { loadMapPlaces } from '../lib/mapPlaces';
 import { filterPlaces } from '../data/categories';
 import { RIO_DE_JANEIRO_REGION } from '../components/map/mapConstants';
 import { useAppSettings } from '../context/AppSettingsContext';
@@ -20,16 +20,12 @@ export function useMapEvents(user: AuthenticatedUser | null) {
   const [creatorName, setCreatorName] = useState('');
   const [followingCreator, setFollowingCreator] = useState(false);
   const [profileVisible, setProfileVisible] = useState(false);
+  const [placesError, setPlacesError] = useState(false);
 
   const loadEvents = async () => {
-    if (!hasSupabaseConfig) {
-      const externalPlaces = await loadExternalPlaces(INITIAL_REGION.latitude, INITIAL_REGION.longitude);
-      setPlaces(externalPlaces);
-      return;
-    }
-    const { data } = await supabase.from('events').select(EVENT_MAP_FIELDS).gt('event_end_at', new Date().toISOString());
-    const externalPlaces = await loadExternalPlaces(INITIAL_REGION.latitude, INITIAL_REGION.longitude);
-    setPlaces([...externalPlaces, ...mapEventRowsToPlaces(data ?? [])]);
+    const result = await loadMapPlaces(INITIAL_REGION.latitude, INITIAL_REGION.longitude);
+    setPlaces(result.places);
+    setPlacesError(result.failed);
   };
 
   const eventForm = useEventForm(user, loadEvents);
@@ -40,15 +36,18 @@ export function useMapEvents(user: AuthenticatedUser | null) {
 
   const refresh = async () => {
     setRefreshing(true);
-    if (user || !hasSupabaseConfig) await loadEvents();
-    setRefreshing(false);
+    try {
+      await loadEvents();
+    } finally {
+      setRefreshing(false);
+    }
   };
 
   const deleteEvent = async () => {
     if (!selected?.isRemote || !user || selected.createdBy !== user.id || !hasSupabaseConfig) return;
     const { error } = await supabase.from('events').delete().eq('id', selected.id).eq('created_by', user.id);
     if (error) {
-      Alert.alert('Não foi possível excluir', error.message);
+      showError('Não foi possível excluir', error);
       return;
     }
     setPlaces((current) => current.filter((place) => place.id !== selected.id));
@@ -58,10 +57,14 @@ export function useMapEvents(user: AuthenticatedUser | null) {
 
   const viewCreator = async () => {
     if (!selected?.createdBy || !user || !hasSupabaseConfig) return;
-    const [{ data: profile }, { data: follow }] = await Promise.all([
-      supabase.from('profiles').select('name, bio').eq('id', selected.createdBy).single(),
+    const [{ data: profile, error: profileError }, { data: follow, error: followError }] = await Promise.all([
+      supabase.rpc('get_creator_profile', { p_creator_id: selected.createdBy }).maybeSingle(),
       supabase.from('follows').select('follower_id').eq('follower_id', user.id).eq('following_id', selected.createdBy).maybeSingle(),
     ]);
+    if (profileError || followError) {
+      showError('Não foi possível carregar o perfil', profileError ?? followError);
+      return;
+    }
     setCreatorName(profile?.name ?? 'Perfil do criador');
     setFollowingCreator(Boolean(follow));
     setProfileVisible(true);
@@ -69,13 +72,19 @@ export function useMapEvents(user: AuthenticatedUser | null) {
 
   const toggleFollow = async () => {
     if (!selected?.createdBy || !user || !hasSupabaseConfig) return;
-    if (followingCreator) await supabase.from('follows').delete().eq('follower_id', user.id).eq('following_id', selected.createdBy);
-    else await supabase.from('follows').insert({ follower_id: user.id, following_id: selected.createdBy });
+    const result = followingCreator
+      ? await supabase.from('follows').delete().eq('follower_id', user.id).eq('following_id', selected.createdBy)
+      : await supabase.from('follows').insert({ follower_id: user.id, following_id: selected.createdBy });
+    if (result.error) {
+      showError('Não foi possível atualizar quem você segue', result.error);
+      return;
+    }
     setFollowingCreator((current) => !current);
   };
 
   return {
     initialRegion: INITIAL_REGION,
+    placesError,
     visiblePlaces,
     search,
     setSearch,

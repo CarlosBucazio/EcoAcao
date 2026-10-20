@@ -6,7 +6,7 @@ import { NavigationBar } from 'expo-navigation-bar';
 import { AppSettingsProvider, useAppSettings } from '../context/AppSettingsContext';
 import { AuthenticatedUser } from '../types/navigation';
 import { hasSupabaseConfig, supabase } from '../lib/supabase';
-import { AppNavigator } from './AppNavigator';
+import Routes from '../routes';
 
 const FALLBACK_USER: AuthenticatedUser = {
   id: 'local-guest',
@@ -92,7 +92,7 @@ function AppBootstrap() {
   return (
     <>
       <StatusBar style="auto" hidden={Platform.OS === 'android'} />
-      <AppNavigator
+      <Routes
         user={user}
         onAuthenticated={setUser}
         onSignOut={() => setUser(null)}

@@ -95,29 +95,41 @@ export function AppSettingsProvider({ children }: { children: React.ReactNode })
   const [fontScale, setFontScale] = useState(1);
   const [accentColor, setAccentColor] = useState<AccentColor>('green');
   const [interests, setInterests] = useState<EventCategory[]>([...EVENT_CATEGORIES]);
+  const [settingsLoaded, setSettingsLoaded] = useState(false);
 
   useEffect(() => {
-    AsyncStorage.getItem(STORAGE_KEY).then((value) => {
-      if (!value) return;
+    let active = true;
+    const loadSettings = async () => {
       try {
-        const saved = JSON.parse(value) as Partial<{ themeMode: ThemeMode; language: Language; fontScale: number; accentColor: AccentColor; interests: EventCategory[] }>;
-        if (saved.themeMode === 'light' || saved.themeMode === 'dark') setThemeMode(saved.themeMode);
-        if (saved.language === 'pt-BR' || saved.language === 'en') setLanguage(saved.language);
-        if (saved.fontScale === 0.9 || saved.fontScale === 1 || saved.fontScale === 1.2) setFontScale(saved.fontScale);
-        if (saved.accentColor === 'green' || saved.accentColor === 'blue' || saved.accentColor === 'orange') setAccentColor(saved.accentColor);
-        if (Array.isArray(saved.interests)) {
-          const valid = saved.interests.filter((item): item is EventCategory => (EVENT_CATEGORIES as readonly string[]).includes(item));
-          if (valid.length) setInterests(valid);
+        const value = await AsyncStorage.getItem(STORAGE_KEY);
+        if (!value) return;
+        try {
+          const saved = JSON.parse(value) as Partial<{ themeMode: ThemeMode; language: Language; fontScale: number; accentColor: AccentColor; interests: EventCategory[] }>;
+          if (saved.themeMode === 'light' || saved.themeMode === 'dark') setThemeMode(saved.themeMode);
+          if (saved.language === 'pt-BR' || saved.language === 'en') setLanguage(saved.language);
+          if (saved.fontScale === 0.9 || saved.fontScale === 1 || saved.fontScale === 1.2) setFontScale(saved.fontScale);
+          if (saved.accentColor === 'green' || saved.accentColor === 'blue' || saved.accentColor === 'orange') setAccentColor(saved.accentColor);
+          if (Array.isArray(saved.interests)) {
+            const valid = saved.interests.filter((item): item is EventCategory => (EVENT_CATEGORIES as readonly string[]).includes(item));
+            if (valid.length) setInterests(valid);
+          }
+        } catch {
+          await AsyncStorage.removeItem(STORAGE_KEY);
         }
       } catch {
-        AsyncStorage.removeItem(STORAGE_KEY);
+        return;
+      } finally {
+        if (active) setSettingsLoaded(true);
       }
-    });
+    };
+    void loadSettings();
+    return () => { active = false; };
   }, []);
 
   useEffect(() => {
-    AsyncStorage.setItem(STORAGE_KEY, JSON.stringify({ themeMode, language, fontScale, accentColor, interests }));
-  }, [themeMode, language, fontScale, accentColor, interests]);
+    if (!settingsLoaded) return;
+    void AsyncStorage.setItem(STORAGE_KEY, JSON.stringify({ themeMode, language, fontScale, accentColor, interests }));
+  }, [themeMode, language, fontScale, accentColor, interests, settingsLoaded]);
 
   const toggleInterest = (category: EventCategory) => {
     setInterests((current) => (current.includes(category) ? current.filter((item) => item !== category) : [...current, category]));
