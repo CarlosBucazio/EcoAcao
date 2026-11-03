@@ -15,7 +15,7 @@ export function AuthScreen({ onAuthenticated }: { onAuthenticated: (user: Authen
   } = useAuthForm(onAuthenticated);
 
   return (
-    <KeyboardAvoidingView style={styles.container} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+    <KeyboardAvoidingView style={styles.container} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
       <ScrollView contentContainerStyle={[styles.content, { paddingTop: insets.top + 16 }]} nestedScrollEnabled keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
         <View style={styles.header}>
           <Text style={styles.kicker}>{isLogin ? 'BEM-VINDA DE VOLTA' : 'FAZER PARTE'}</Text>

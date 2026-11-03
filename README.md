@@ -38,6 +38,7 @@ O projeto usa React Navigation. As rotas atuais são `Inicio` (`/`), `Mapa` (`/m
 
 ## Executar
 
+Use Node.js 24.3.0 ou mais recente da linha 24 (compatível com o Expo SDK 58).
 Instale as dependências e inicie o Expo:
 
 ```bash
