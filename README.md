@@ -50,6 +50,8 @@ npm start
 
 O cadastro e o login usam o projeto Supabase configurado em `.env.example`. Copie esse arquivo para `.env` ao configurar outra máquina; o `.env` local não é versionado. Para usar outro projeto, substitua `EXPO_PUBLIC_SUPABASE_URL` e `EXPO_PUBLIC_SUPABASE_ANON_KEY` pela URL e chave publicável em **Project Settings > API**. Nunca use a chave `service_role` no aplicativo.
 
+Para a recuperação de senha enviar um código numérico, configure **Authentication > Email Templates > Reset Password** no Supabase para incluir `{{ .Token }}` no corpo do e-mail. O Supabase gera o OTP aleatório. Configure também o comprimento como 6 e a expiração como 300 segundos (`auth.email.otp_length = 6` e `auth.email.otp_expiry = 300`); a validade no servidor é controlada pelo Supabase Auth. O app aceita somente seis dígitos e também bloqueia o uso após cinco minutos.
+
 Os dados dos usuários ficam hospedados no Supabase e não são exportados pelo GitHub. Em um projeto Supabase novo, execute `supabase/schema.sql` no SQL Editor uma vez para criar tabelas, políticas e funções. Depois, instale as dependências com `npm install` e inicie o app com `npm start`.
 
 Para abrir diretamente no navegador:
