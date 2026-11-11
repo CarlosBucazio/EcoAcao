@@ -60,4 +60,4 @@ npm run web
 
 ### Supabase: notificações e busca de pessoas
 
-Em uma instalação nova, execute `supabase/schema.sql` no SQL Editor do projeto Supabase. Se o banco já estiver configurado, execute `supabase/notifications-and-profile-search.sql` para atualizar as notificações, habilitar a busca de perfis e publicar as notificações no Realtime. A busca retorna somente nome, biografia, pontuação, Instagram e foto; e-mails e endereço não são expostos.
+Em uma instalação nova, execute `supabase/schema.sql` no SQL Editor do projeto Supabase. Se o banco já estiver configurado, execute `supabase/notifications-and-profile-search.sql` para habilitar a leitura compartilhada de eventos entre usuários autenticados, atualizar notificações, habilitar a busca de perfis e publicar notificações e relações de seguidores no Realtime. Eventos expirados e suas participações são removidos automaticamente pelo Supabase a cada minuto. A busca retorna somente nome, biografia, pontuação, Instagram e foto; e-mails e endereço não são expostos.
