@@ -65,6 +65,8 @@ export function useMapEvents(user: AuthenticatedUser | null) {
       showError('Não foi possível carregar o perfil', profileError ?? followError);
       return;
     }
+    const { error: viewError } = await supabase.rpc('record_profile_view', { p_profile_id: selected.createdBy });
+    if (viewError) showError('Não foi possível registrar a visualização do perfil', viewError);
     setCreatorName(profile?.name ?? 'Perfil do criador');
     setFollowingCreator(Boolean(follow));
     setProfileVisible(true);

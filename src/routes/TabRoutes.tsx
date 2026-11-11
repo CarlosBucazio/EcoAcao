@@ -1,7 +1,7 @@
-import { useState } from 'react';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAppSettings } from '../context/AppSettingsContext';
+import { useNotifications } from '../hooks/useNotifications';
 import { RoutesProps, RootTabParamList, TabRouteDefinition } from './types';
 import { getTabScreenOptions } from './tabScreenOptions';
 import { createHomeRoute } from '../screens/home/HomeRoute';
@@ -15,7 +15,7 @@ const Tab = createBottomTabNavigator<RootTabParamList>();
 export function TabRoutes({ user, onAuthenticated, onSignOut, onUserUpdate }: RoutesProps) {
   const insets = useSafeAreaInsets();
   const { colors, fontScale } = useAppSettings();
-  const [unreadNotifications, setUnreadNotifications] = useState(0);
+  const notifications = useNotifications(user);
   const routes: TabRouteDefinition[] = [
     createHomeRoute(user, onUserUpdate),
     createMapRoute(user),
@@ -23,7 +23,7 @@ export function TabRoutes({ user, onAuthenticated, onSignOut, onUserUpdate }: Ro
   ];
 
   if (user) {
-    routes.push(createNotificationsRoute(user, setUnreadNotifications, unreadNotifications));
+    routes.push(createNotificationsRoute(notifications, notifications.unreadCount));
   } else {
     routes.push(createAccountRoute(onAuthenticated));
   }

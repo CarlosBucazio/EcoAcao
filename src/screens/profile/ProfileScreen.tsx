@@ -10,6 +10,7 @@ import { ProfileStats } from '../../components/profile/ProfileStats';
 import { HistoryCard } from '../../components/profile/HistoryCard';
 import { EmptyProfileState } from '../../components/profile/EmptyProfileState';
 import { AccountFieldsForm } from '../../components/profile/AccountFieldsForm';
+import { PeopleSearch } from '../../components/profile/PeopleSearch';
 
 type ProfileScreenProps = {
   user: AuthenticatedUser | null;
@@ -73,6 +74,8 @@ export function ProfileScreen({ user, onSignOut, onUserUpdate }: ProfileScreenPr
         avatar={avatar}
         onChooseAvatar={chooseAvatar}
       />
+
+      <PeopleSearch user={user} colors={colors} fontScale={fontScale} />
 
       <ProfileStats
         totalPoints={user.totalPoints}

@@ -51,3 +51,7 @@ Para abrir diretamente no navegador:
 ```bash
 npm run web
 ```
+
+### Supabase: notificações e busca de pessoas
+
+Em uma instalação nova, execute `supabase/schema.sql` no SQL Editor do projeto Supabase. Se o banco já estiver configurado, execute `supabase/notifications-and-profile-search.sql` para atualizar as notificações, habilitar a busca de perfis e publicar as notificações no Realtime. A busca retorna somente nome, biografia, pontuação, Instagram e foto; e-mails e endereço não são expostos.

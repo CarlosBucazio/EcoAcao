@@ -1,13 +1,19 @@
 import { RefreshControl, ScrollView, StyleSheet, Text } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAppSettings } from '../../context/AppSettingsContext';
-import { useNotifications } from '../../hooks/useNotifications';
+import { NotificationRow } from '../../components/notifications/NotificationListItem';
 import { NotificationListItem } from '../../components/notifications/NotificationListItem';
 
-export function NotificationsScreen({ user, onUnreadChange }: { user: { id: string } | null; onUnreadChange: (count: number) => void }) {
+type NotificationsScreenProps = {
+  items: NotificationRow[];
+  refreshing: boolean;
+  load: () => Promise<void>;
+  markRead: (item: NotificationRow) => Promise<void>;
+};
+
+export function NotificationsScreen({ items, refreshing, load, markRead }: NotificationsScreenProps) {
   const insets = useSafeAreaInsets();
   const { colors, fontScale } = useAppSettings();
-  const { items, refreshing, load, markRead } = useNotifications(user, onUnreadChange);
 
   return (
     <ScrollView
@@ -34,7 +40,7 @@ export function NotificationsScreen({ user, onUnreadChange }: { user: { id: stri
             notification={item}
             colors={colors}
             fontScale={fontScale}
-            onPress={() => markRead(item)}
+            onPress={() => { void markRead(item); }}
           />
         ))
       )}

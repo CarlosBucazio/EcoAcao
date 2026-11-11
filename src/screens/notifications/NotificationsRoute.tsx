@@ -1,12 +1,16 @@
-import { AuthenticatedUser } from '../../types/navigation';
 import { ROUTES } from '../../routes/routeNames';
 import { TabRouteDefinition } from '../../routes/types';
 import { NotificationsTabIcon } from '../../components/navigation/NotificationsTabIcon';
 import { NotificationsScreen } from './NotificationsScreen';
+import { NotificationRow } from '../../components/notifications/NotificationListItem';
 
 export function createNotificationsRoute(
-  user: AuthenticatedUser,
-  onUnreadChange: (count: number) => void,
+  notifications: {
+    items: NotificationRow[];
+    refreshing: boolean;
+    load: () => Promise<void>;
+    markRead: (item: NotificationRow) => Promise<void>;
+  },
   unread: number,
 ): TabRouteDefinition {
   return {
@@ -17,6 +21,6 @@ export function createNotificationsRoute(
         <NotificationsTabIcon color={color} focused={focused} unread={unread} />
       ),
     },
-    render: () => <NotificationsScreen user={user} onUnreadChange={onUnreadChange} />,
+    render: () => <NotificationsScreen {...notifications} />,
   };
 }
