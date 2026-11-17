@@ -54,6 +54,10 @@ Para a recuperação de senha enviar um código numérico, configure **Authentic
 
 Os dados dos usuários ficam hospedados no Supabase e não são exportados pelo GitHub. Em um projeto Supabase novo, execute `supabase/schema.sql` no SQL Editor uma vez para criar tabelas, políticas e funções. Depois, instale as dependências com `npm install` e inicie o app com `npm start`.
 
+Ao cadastrar um evento, informe a data no formato `DD/MM/AAAA`. O evento permanece disponível durante esse dia e deixa de aparecer no início e no mapa após a data terminar.
+
+O criador pode excluir seu evento abrindo os detalhes dele no início e confirmando a exclusão. As inscrições vinculadas também são removidas.
+
 Para abrir diretamente no navegador:
 
 ```bash
@@ -62,4 +66,4 @@ npm run web
 
 ### Supabase: notificações e busca de pessoas
 
-Em uma instalação nova, execute `supabase/schema.sql` no SQL Editor do projeto Supabase. Se o banco já estiver configurado, execute `supabase/notifications-and-profile-search.sql` para habilitar a leitura compartilhada de eventos entre usuários autenticados, atualizar notificações, habilitar a busca de perfis e publicar notificações e relações de seguidores no Realtime. Eventos expirados e suas participações são removidos automaticamente pelo Supabase a cada minuto. A busca retorna somente nome, biografia, pontuação, Instagram e foto; e-mails e endereço não são expostos.
+Em uma instalação nova, execute `supabase/schema.sql` no SQL Editor do projeto Supabase. Se o banco já estiver configurado, execute `supabase/notifications-and-profile-search.sql` para habilitar a leitura compartilhada de eventos entre usuários autenticados, atualizar notificações, habilitar a busca de perfis e publicar notificações e relações de seguidores no Realtime. Quando alguém se inscreve em um evento, o criador recebe uma notificação; ao abri-la, pode consultar os nomes e códigos de acesso dos participantes daquele evento. Eventos expirados e suas participações são removidos automaticamente pelo Supabase a cada 15 minutos. A busca retorna somente nome, biografia, pontuação, Instagram e foto; e-mails e endereço não são expostos.
